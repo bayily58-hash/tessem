@@ -783,8 +783,8 @@ body{padding-bottom:80px}
     function defUpto(y) { const n = new Date(), cy = n.getFullYear(); return y === cy ? n.getMonth() : 11; }
     /* mois payés d'un membre pour l'année y : enregistrés, sinon déduits de sa période (début → payé jusqu'à) */
     function payOf(m, y) {
-        if (y === 2027 && typeof r27PayOf === 'function') {
-            const q = r27PayOf(m);
+        if (y >= 2027 && typeof r27PayOf === 'function') {
+            const q = r27PayOf(m, y);
             if (q)
                 return q;
         }
@@ -912,8 +912,8 @@ body{padding-bottom:80px}
         if (!t)
             return;
         const d = t.dataset;
-        if (d.yt && Y() === 2027 && typeof R27 === 'function' && R27()) {
-            r27Detail(d.yt.split('|')[0]);
+        if (d.yt && Y() >= 2027 && Y() <= 2050 && typeof R27 === 'function' && R27()) {
+            r27Detail(d.yt.split('|')[0], Y());
             return;
         }
         if (d.yt)
@@ -3207,19 +3207,23 @@ body{padding-bottom:80px}
             note('Données importées : ' + S.m.length + ' membres, ' + S.j.length + ' reçus.');
         };
     };
-    /* ===== Régularisation 2027 (AEET) : échéances 2027, arriérés séparés, délais, radiation, historique ===== */
-    const R27Y = 2027;
-    let PERM = { pay: [], rad: [] }, r27Filt = 'tous';
+    /* ===== Régularisation des cotisations AEET (2027 → 2050) =====
+       Règles : 3 mois de suite impayés → notification de régularisation ; 3 mois de plus (6) → alerte de radiation,
+       validée par une personne autorisée. Retard de 2026 non soldé au 1er janvier 2027 → alerte de radiation
+       (disparaît si tout le retard est payé avant la validation). Les paiements de cotisation ne soldent jamais le retard 2026. */
+    const R27Y = 2027, RY_MAX = 2050;
+    let PERM = { pay: [], rad: [] }, r27Filt = 'tous', r27Yr = null;
     const r27Today = () => window.__TODAY ? new Date(window.__TODAY) : new Date();
     const iso = d => d.toISOString().slice(0, 10);
     const R27 = () => ASSO === 'aeet' && S.r27 && S.r27.on ? S.r27 : null;
-    const r27Def = () => ({ on: true, act: iso(r27Today()), dl1: '2027-06-30', dl2: '2027-03-31', cat: {}, e: {}, cred: {}, rad: {}, ops: [] });
+    const r27Def = () => ({ on: true, act: iso(r27Today()), nNotif: 3, nRad: 3, dl26: '2026-12-31', e: {}, ey: {}, cred: {}, rad: {}, ops: [] });
     const myRole = () => { const a = ((SBS.me && SBS.me.access) || []).find(x => x.asso === ASSO); return a ? a.role : ''; };
     const canPay = () => ADM() || (ASSO === 'aeet' && PERM.pay.includes(myRole()));
     const canRad = () => ADM() || (ASSO === 'aeet' && PERM.rad.includes(myRole()));
     const canWriteNow = () => ADM() || canPay() || canRad();
     const whoAmI = () => (SBS.me && SBS.me.full_name) || SBS.login || 'Administrateur';
     const fdmy = s => s && /^\d{4}-\d\d-\d\d/.test(s) ? s.slice(0, 10).split('-').reverse().join('/') : (s || '—');
+    const curYr = () => Math.min(RY_MAX, Math.max(R27Y, r27Today().getFullYear()));
     async function loadPerm() { if (!sbActive())
         return; try {
         const r = await sbReq('/rest/v1/gat_settings?select=asso,val_pay,val_rad&asso=eq.aeet');
@@ -3227,12 +3231,15 @@ body{padding-bottom:80px}
         PERM = { pay: (o && o.val_pay) || [], rad: (o && o.val_rad) || [] };
     }
     catch (e) { } }
-    /* --- catégorie (figée à l'activation) : 1 = a déjà cotisé (6 mois), 2 = n'a jamais cotisé (3 mois) */
-    function everPaid(m) { return (+m.cotis || 0) > 0 || adhAll(m) > 0 || !!m.fin || S.j.some(e => e.mid === m.id && (+e.montant || 0) > 0); }
-    /* --- arriérés antérieurs à 2027, toujours calculés à partir du registre (aucune double saisie) */
+    function r27Mig(R) { if (R && R.nNotif == null) {
+        R.nNotif = 3;
+        R.nRad = 3;
+        R.dl26 = '2026-12-31';
+    } if (R && !R.ey)
+        R.ey = {}; return R; }
+    /* --- retard de 2026 (et avant), calculé depuis le registre : aucune double saisie */
     function arrOf(m) {
-        var _a;
-        const R = R27(), d0 = (_a = idx(m.debut)) !== null && _a !== void 0 ? _a : idx('2026-01'), end = idx('2026-12'), f = idx(m.fin), months = [];
+        const R = R27(), d0 = idx(m.debut) != null ? idx(m.debut) : idx('2026-01'), end = idx('2026-12'), f = idx(m.fin), months = [];
         if (d0 <= end)
             for (let i = d0; i <= end; i++)
                 if (f == null || i > f)
@@ -3240,89 +3247,134 @@ body{padding-bottom:80px}
         const fdcRest = Math.max(0, FDC() - adhAll(m)), cred = R ? (+R.cred[m.id] || 0) : 0, brut = months.length * (+m.taux || 0) + fdcRest;
         return { months, fdcRest, cred, brut, reste: Math.max(0, brut - cred) };
     }
-    /* --- 12 échéances 2027 */
-    function r27E(m) { const R = R27(); if (!R)
-        return null; if (!R.e[m.id]) {
-        const pre = payOfRaw(m);
-        R.e[m.id] = MOIS.map((x, i) => ({ du: +m.taux || 0, p: pre[i] ? (+m.taux || 0) : 0, d: pre[i] ? 'avant 2027' : '' }));
-        if (R.cat[m.id] == null)
-            R.cat[m.id] = everPaid(m) ? 1 : 2;
-    } return R.e[m.id]; }
-    function payOfRaw(m) { const Yd = YRS()[R27Y]; if (Yd && Yd.pay && Array.isArray(Yd.pay[m.id]))
-        return Yd.pay[m.id].map(v => v ? 1 : 0); const d = idx(m.debut), f = idx(m.fin), a = R27Y * 12, r = []; for (let i = 0; i < 12; i++)
+    /* --- 12 échéances par année, de 2027 à 2050 (créées au besoin) */
+    function payOfRaw(m, y) { const Yd = YRS()[y]; if (Yd && Yd.pay && Array.isArray(Yd.pay[m.id]))
+        return Yd.pay[m.id].map(v => v ? 1 : 0); const d = idx(m.debut), f = idx(m.fin), a = y * 12, r = []; for (let i = 0; i < 12; i++)
         r.push(d != null && f != null && a + i >= d && a + i <= f ? 1 : 0); return r; }
-    function r27PayOf(m) { if (!R27())
-        return null; const e = r27E(m); return e.map(x => x.du > 0 && x.p >= x.du ? 1 : 0); }
-    const mEnd = i => new Date(Date.UTC(R27Y, i + 1, 0, 23, 59, 59));
-    const ST27 = { ok: ['t-ok', 'Payé'], part: ['t-na', 'Partiel'], du: ['t-bad', 'En retard'], avenir: ['t-na', 'À venir'], rad: ['t-na', '—'] };
-    function echSt(x, i, radD) { const t = r27Today(); if (radD && mEnd(i) > new Date(radD))
-        return 'rad'; if (x.du <= 0 || x.p >= x.du)
-        return 'ok'; if (t > mEnd(i))
+    function ech(m, y) {
+        const R = R27();
+        if (!R || y < R27Y || y > RY_MAX)
+            return null;
+        r27Mig(R);
+        const box = y === R27Y ? R.e : (R.ey[y] = R.ey[y] || {});
+        if (!box[m.id]) {
+            const pre = payOfRaw(m, y), st = idx(m.debut) != null && idx(m.debut) > y * 12 ? Math.min(12, idx(m.debut) - y * 12) : 0;
+            box[m.id] = MOIS.map((x, i) => ({ du: i < st ? 0 : (+m.taux || 0), p: pre[i] && i >= st ? (+m.taux || 0) : 0, d: pre[i] && i >= st ? 'avant' : '' }));
+        }
+        return box[m.id];
+    }
+    const r27E = m => ech(m, R27Y);
+    function r27PayOf(m, y) { if (!R27() || y < R27Y || y > RY_MAX)
+        return null; return ech(m, y).map(x => x.du > 0 && x.p >= x.du ? 1 : 0); }
+    const mEnd = (y, i) => new Date(Date.UTC(y, i + 1, 0, 23, 59, 59));
+    const ST27 = { ok: ['t-ok', 'Payé'], part: ['t-na', 'Partiel'], du: ['t-bad', 'Impayé'], avenir: ['t-na', 'À venir'], rad: ['t-na', '—'], nd: ['t-na', '—'] };
+    function echSt(x, y, i, radD) { const t = r27Today(); if (radD && mEnd(y, i) > new Date(radD))
+        return 'rad'; if (x.du <= 0)
+        return 'nd'; if (x.p >= x.du)
+        return 'ok'; if (t > mEnd(y, i))
         return 'du'; return x.p > 0 ? 'part' : 'avenir'; }
-    /* --- état d'un membre */
-    const MST = { ok: ['t-ok', 'Régulier'], retard: ['t-bad', 'En retard'], reg: ['t-na', 'En régularisation'], alerte: ['t-bad', 'Alerte radiation'], rad: ['t-na', 'Radié'] };
+    /* mois échus impayés, de 2027 jusqu'au dernier mois terminé */
+    function lateMonths(m, radD) { const out = []; for (let y = R27Y; y <= curYr(); y++) {
+        const e = ech(m, y);
+        e.forEach((x, i) => { if (echSt(x, y, i, radD) === 'du')
+            out.push({ y, i, r: Math.max(0, x.du - x.p) }); });
+    } return out; }
+    /* suite de mois impayés consécutifs qui se termine au dernier mois échu */
+    function streakOf(late) { if (!late.length)
+        return 0; const t = r27Today(); let k = t.getUTCFullYear() * 12 + t.getUTCMonth() - 1, n = 0; const set = new Set(late.map(o => o.y * 12 + o.i)); while (set.has(k)) {
+        n++;
+        k--;
+    } return n; }
+    const MST = { ok: ['t-ok', 'Régulier'], retard: ['t-bad', 'En retard'], notif: ['t-bad', 'Notification de régularisation'], alerte: ['t-bad', 'Alerte radiation'], reg: ['t-na', 'Retard 2026 à solder'], rad: ['t-na', 'Radié'] };
     function r27State(m) {
-        const R = R27(), e = r27E(m), a = arrOf(m), cat = R.cat[m.id] || 2, dl = cat === 1 ? R.dl1 : R.dl2, rd = R.rad[m.id] || {}, t = r27Today();
-        const late = e.map((x, i) => ({ i, s: echSt(x, i, rd.st === 'rad' ? rd.d : '') })).filter(o => o.s === 'du').map(o => o.i);
-        let st = 'ok';
+        const R = r27Mig(R27()), a = arrOf(m), rd = R.rad[m.id] || {}, t = r27Today(), radD = rd.st === 'rad' ? rd.d : '';
+        const late = lateMonths(m, radD), streak = streakOf(late), y = r27Yr || curYr(), e = ech(m, y);
+        const delai = rd.st === 'maintenu' && (!rd.jusqu || t <= new Date(rd.jusqu + 'T23:59:59'));
+        const after26 = t > new Date(R.dl26 + 'T23:59:59');
+        let st = 'ok', why = '';
         if (rd.st === 'rad')
             st = 'rad';
-        else if (a.reste > 0) {
-            if (t <= new Date(dl + 'T23:59:59'))
-                st = 'reg';
-            else
-                st = rd.st === 'maintenu' && (!rd.jusqu || t <= new Date(rd.jusqu + 'T23:59:59')) ? 'reg' : 'alerte';
+        else if (a.reste > 0 && after26 && !delai) {
+            st = 'alerte';
+            why = `retard 2026 non soldé au ${fdmy(R.dl26)}`;
         }
-        else if (late.length)
-            st = 'retard';
-        if (st === 'reg' && late.length && rd.st !== 'maintenu')
+        else if (streak >= R.nNotif + R.nRad && !delai) {
+            st = 'alerte';
+            why = `${streak} mois de suite impayés`;
+        }
+        else if (streak >= R.nNotif) {
+            st = 'notif';
+            why = `${streak} mois de suite impayés`;
+        }
+        else if (a.reste > 0 && !after26) {
             st = 'reg';
-        const att = e.reduce((s, x, i) => s + (rd.st === 'rad' && mEnd(i) > new Date(rd.d) ? 0 : x.du), 0), enc = e.reduce((s, x) => s + (+x.p || 0), 0);
-        const dueNow = e.reduce((s, x, i) => s + (t > mEnd(i) && !(rd.st === 'rad' && mEnd(i) > new Date(rd.d)) ? Math.max(0, x.du - x.p) : 0), 0);
-        return { st, cat, dl, late, a, att, enc, reste27: Math.max(0, att - enc), dueNow, rd, days: Math.ceil((new Date(dl + 'T23:59:59') - t) / 864e5) };
+            why = `à solder avant le ${fdmy(R.dl26)}`;
+        }
+        else if (late.length) {
+            st = 'retard';
+            why = `${late.length} mois impayé${late.length > 1 ? 's' : ''}`;
+        }
+        if (delai && st !== 'rad' && (a.reste > 0 || streak >= R.nNotif)) {
+            if (a.reste > 0 && after26) {
+                st = 'notif';
+                why = 'retard 2026 non soldé';
+            }
+            why += (why ? ' · ' : '') + 'délai accordé' + (rd.jusqu ? ' jusqu’au ' + fdmy(rd.jusqu) : '');
+        }
+        const att = e.reduce((s, x, i) => s + (radD && mEnd(y, i) > new Date(radD) ? 0 : x.du), 0), enc = e.reduce((s, x) => s + (+x.p || 0), 0);
+        const dueNow = late.reduce((s, o) => s + o.r, 0);
+        return { st, why, late, streak, a, att, enc, reste: Math.max(0, att - enc), dueNow, rd, radD, y,
+            avant: st === 'notif' && streak >= R.nNotif ? Math.max(0, R.nNotif + R.nRad - streak) : null };
     }
-    /* --- historique des opérations */
-    function r27Log(op, m, detail, extra) { const R = S.r27; R.ops.unshift(Object.assign({ id: nid('o'), at: new Date().toISOString(), who: whoAmI(), role: ADM() ? 'Administrateur' : (ROLE2[myRole()] || myRole()), mid: m ? m.id : '', nom: m ? m.nom : '', op, detail }, extra || {})); if (R.ops.length > 2000)
-        R.ops.length = 2000; }
-    /* --- application d'un paiement (utilisée en direct et à la validation d'une demande) */
+    /* --- historique */
+    function r27Log(op, m, detail, extra) { const R = S.r27; R.ops.unshift(Object.assign({ id: nid('o'), at: new Date().toISOString(), who: whoAmI(), role: ADM() ? 'Administrateur' : (ROLE2[myRole()] || myRole()), mid: m ? m.id : '', nom: m ? m.nom : '', op, detail }, extra || {})); if (R.ops.length > 3000)
+        R.ops.length = 3000; }
+    /* --- paiement : 'm27' = cotisations depuis 2027 (mois les plus anciens d'abord), 'arr' = retard 2026 */
+    function restCot(m) { let s = 0; for (let y = R27Y; y <= RY_MAX; y++) {
+        if (y > curYr() + 1)
+            break;
+        s += ech(m, y).reduce((t, x) => t + Math.max(0, x.du - x.p), 0);
+    } return s; }
     function r27Apply(m, k, v, saisi) {
-        var _a;
         v = Math.round(+v || 0);
         if (v <= 0)
             throw new Error('Montant invalide.');
         const R = R27();
         if (!R)
-            throw new Error('Le suivi 2027 n’est pas activé.');
+            throw new Error('Le suivi n’est pas activé.');
+        r27Mig(R);
         if (k === 'm27') {
-            const e = r27E(m), rest = e.reduce((s, x) => s + Math.max(0, x.du - x.p), 0);
+            const rest = restCot(m);
             if (v > rest)
-                throw new Error(`Montant supérieur au reste 2027 (${um(rest)}).`);
+                throw new Error(`Montant supérieur au reste à payer (${um(rest)}).`);
             let r = v;
             const got = [], dt = iso(r27Today());
-            for (let i = 0; i < 12 && r > 0; i++) {
-                const x = e[i], need = Math.max(0, x.du - x.p);
-                if (!need)
-                    continue;
-                const q = Math.min(need, r);
-                const av = x.p;
-                x.p += q;
-                x.d = dt;
-                r -= q;
-                got.push(MOIS[i] + (x.p < x.du ? ' (partiel)' : ''));
-                r27Log('paiement 2027', m, `${MOIS[i]} ${R27Y} : ${um(av)} → ${um(x.p)}`, { v: q });
+            for (let y = R27Y; y <= RY_MAX && r > 0; y++) {
+                const e = ech(m, y);
+                for (let i = 0; i < 12 && r > 0; i++) {
+                    const x = e[i], need = Math.max(0, x.du - x.p);
+                    if (!need)
+                        continue;
+                    const q = Math.min(need, r), av = x.p;
+                    x.p += q;
+                    x.d = dt;
+                    r -= q;
+                    got.push(MC[i] + ' ' + y + (x.p < x.du ? ' (partiel)' : ''));
+                    r27Log('paiement cotisation', m, `${MOIS[i]} ${y} : ${um(av)} → ${um(x.p)}`, { v: q });
+                }
             }
-            const j = jAdd(m, 'c27', `Cotisations ${R27Y} : ${got.join(', ')}`, v, { saisi: saisi || '' });
+            const j = jAdd(m, 'c27', `Cotisations : ${got.join(', ')}`, v, { saisi: saisi || '' });
             r27Log('reçu', m, 'Reçu N° ' + j.no, { v, jid: j.id });
             return j;
         }
         if (k === 'arr') {
             const a = arrOf(m);
             if (v > a.reste)
-                throw new Error(`Montant supérieur aux arriérés (${um(a.reste)}).`);
+                throw new Error(`Montant supérieur au retard 2026 (${um(a.reste)}).`);
             let c = (+R.cred[m.id] || 0) + v, n = 0;
             const t = +m.taux || 0;
             while (t > 0 && c >= t) {
-                const f = idx(m.fin), d = (_a = idx(m.debut)) !== null && _a !== void 0 ? _a : idx('2026-01'), nx = f == null ? d : f + 1;
+                const f = idx(m.fin), d = idx(m.debut) != null ? idx(m.debut) : idx('2026-01'), nx = f == null ? d : f + 1;
                 if (nx > idx('2026-12'))
                     break;
                 if (!m.debut)
@@ -3340,8 +3392,8 @@ body{padding-bottom:80px}
             R.cred[m.id] = c;
             if (!c)
                 delete R.cred[m.id];
-            const lbl = `Arriérés antérieurs à ${R27Y}` + (n ? ` : ${n} mois` : '') + (x ? ` + fonds de caisse ${um(x)}` : '');
-            r27Log('paiement arriérés', m, `${um(a.reste)} → ${um(arrOf(m).reste)}`, { v });
+            const lbl = 'Retard de 2026' + (n ? ` : ${n} mois` : '') + (x ? ` + fonds de caisse ${um(x)}` : '');
+            r27Log('paiement retard 2026', m, `${um(a.reste)} → ${um(arrOf(m).reste)}`, { v });
             const j = jAdd(m, 'arr', lbl, v, { saisi: saisi || '' });
             r27Log('reçu', m, 'Reçu N° ' + j.no, { v, jid: j.id });
             return j;
@@ -3351,7 +3403,7 @@ body{padding-bottom:80px}
     function r27RadApply(m, act, motif, jusqu) {
         const R = R27();
         if (!R)
-            throw new Error('Le suivi 2027 n’est pas activé.');
+            throw new Error('Le suivi n’est pas activé.');
         const av = (R.rad[m.id] || {}).st || 'aucune';
         if (act === 'rad')
             R.rad[m.id] = { st: 'rad', d: iso(r27Today()), par: whoAmI(), motif: motif || '' };
@@ -3363,9 +3415,8 @@ body{padding-bottom:80px}
             throw new Error('Action inconnue.');
         r27Log(act === 'rad' ? 'radiation' : act === 'maintenu' ? 'délai accordé' : 'réintégration', m, `${av} → ${act}${jusqu ? ' jusqu’au ' + fdmy(jusqu) : ''}${motif ? ' · motif : ' + motif : ''}`);
     }
-    /* --- activation */
     function r27Activate() { if (!ADM())
-        return; const R = r27Def(); S.r27 = R; S.m.forEach(m => { R.cat[m.id] = everPaid(m) ? 1 : 2; r27E(m); }); r27Log('activation', null, `Suivi ${R27Y} activé pour ${S.m.length} membres (délais : ${fdmy(R.dl2)} et ${fdmy(R.dl1)})`); }
+        return; const R = r27Def(); S.r27 = R; S.m.forEach(m => ech(m, R27Y)); r27Log('activation', null, `Suivi activé pour ${S.m.length} membres`); }
     /* --- tableau de bord */
     function r27Render() {
         const v = $('#r27view');
@@ -3375,97 +3426,109 @@ body{padding-bottom:80px}
             v.innerHTML = '';
             return;
         }
-        const R = R27();
+        const R = r27Mig(R27());
         if (!R) {
-            v.innerHTML = `<div class="closed"><b>Régularisation des cotisations ${R27Y}</b><p>Ce module crée pour chaque membre de l’AEET les 12 échéances de ${R27Y} et suit à part ses arriérés d’avant ${R27Y}, calculés à partir du registre actuel (aucune ressaisie). Délais : <b>6 mois</b> (jusqu’au 30/06/${R27Y}) pour ceux qui ont déjà cotisé, <b>3 mois</b> (jusqu’au 31/03/${R27Y}) pour ceux qui n’ont jamais cotisé.</p>${ADM() ? `<button class="pri" id="r27on">Activer le suivi ${R27Y}</button>` : '<p class="hint">L’administrateur doit activer ce suivi.</p>'}</div>`;
+            v.innerHTML = `<div class="closed"><b>Régularisation des cotisations ${R27Y}–${RY_MAX}</b><p>Crée pour chaque membre de l’AEET 12 échéances par an, de ${R27Y} à ${RY_MAX}, et suit à part le retard de 2026 (calculé depuis le registre, sans ressaisie). 3 mois de suite impayés → notification ; 3 mois de plus → alerte de radiation. Un membre pas à jour en 2026 est signalé à radier au 1er janvier ${R27Y}.</p>${ADM() ? `<button class="pri" id="r27on">Activer le suivi</button>` : '<p class="hint">L’administrateur doit activer ce suivi.</p>'}</div>`;
             const b = $('#r27on');
             if (b)
-                b.onclick = () => ask(`Activer le suivi ${R27Y} pour les ${S.m.length} membres de l’AEET ?`, () => { snap('Suivi 2027 activé'); r27Activate(); save(); render(); r27Render(); }, 'Activer');
+                b.onclick = () => ask(`Activer le suivi pour les ${S.m.length} membres de l’AEET ?`, () => { snap('Suivi activé'); r27Activate(); save(); render(); r27Render(); }, 'Activer');
             return;
         }
-        const all = S.m.map((m, n) => ({ m, n: n + 1, s: r27State(m) }));
-        const C = { ok: 0, retard: 0, reg: 0, alerte: 0, rad: 0 };
+        const rule = `Règle : ${R.nNotif} mois de suite impayés → notification de régularisation · ${R.nNotif + R.nRad} mois → alerte de radiation (validée par une personne autorisée) · retard de 2026 non soldé au ${fdmy(R.dl26)} → alerte de radiation.`;
+        const y = r27Yr || curYr(), all = S.m.map((m, n) => ({ m, n: n + 1, s: r27State(m) }));
+        const C = { ok: 0, retard: 0, notif: 0, alerte: 0, reg: 0, rad: 0 };
         all.forEach(x => C[x.s.st]++);
-        const att = all.reduce((s, x) => s + x.s.att, 0), enc = all.reduce((s, x) => s + x.s.enc, 0), arr = all.reduce((s, x) => s + (x.s.st === 'rad' ? 0 : x.s.a.reste), 0), dueNow = all.reduce((s, x) => s + x.s.dueNow, 0);
-        const arrEnc = S.j.filter(e => e.type === 'arr').reduce((s, e) => s + (+e.montant || 0), 0);
+        const act = all.filter(x => x.s.st !== 'rad');
+        const att = all.reduce((s, x) => s + x.s.att, 0), enc = all.reduce((s, x) => s + x.s.enc, 0), arr = act.reduce((s, x) => s + x.s.a.reste, 0), dueNow = act.reduce((s, x) => s + x.s.dueNow, 0);
+        const arrEnc = S.j.filter(e => e.type === 'arr').reduce((s, e) => s + (+e.montant || 0), 0), n26 = act.filter(x => x.s.a.reste > 0).length;
         const q = ($('#r27q') && $('#r27q').value || '').trim().toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
         const irr = x => x.s.late.length || x.s.a.reste > 0;
         const rows = all.filter(x => (r27Filt === 'tous' || (r27Filt === 'irr' ? irr(x) && x.s.st !== 'rad' : x.s.st === r27Filt)) && x.m.nom.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').includes(q));
-        v.innerHTML = `<div class="yhead"><div><h2>Régularisation des cotisations ${R27Y}</h2><p>Activé le ${fdmy(R.act)} · délais : ${fdmy(R.dl2)} (jamais cotisé) et ${fdmy(R.dl1)} (déjà cotisé)</p></div>
-    <div class="r2"><button id="r27hist">Historique</button>${ADM() ? '<button id="r27cfg">Délais et validation</button>' : ''}</div></div>
-  ${C.alerte ? `<div class="rest" style="margin-top:12px"><b>⚠ ${C.alerte} alerte${C.alerte > 1 ? 's' : ''} de radiation</b> : délai de régularisation dépassé. ${canRad() ? 'Ouvrez la fiche pour radier ou accorder un délai.' : 'La décision revient à l’administrateur ou au membre habilité du bureau.'}</div>` : ''}
+        const yopts = [];
+        for (let k = R27Y; k <= RY_MAX; k++)
+            yopts.push(`<option${k === y ? ' selected' : ''}>${k}</option>`);
+        v.innerHTML = `<div class="yhead"><div><h2>Régularisation des cotisations</h2><p>${esc(rule)}</p></div>
+    <div class="r2"><label class="sub" style="display:flex;gap:6px;align-items:center">Année<select id="r27y">${yopts.join('')}</select></label><button id="r27hist">Historique</button>${ADM() ? '<button id="r27cfg">Règles et validation</button>' : ''}</div></div>
+  ${C.alerte ? `<div class="rest" style="margin-top:12px"><b>⚠ ${C.alerte} alerte${C.alerte > 1 ? 's' : ''} de radiation.</b> ${canRad() ? 'Ouvrez la fiche pour radier ou accorder un délai.' : 'La décision revient à l’administrateur ou au membre habilité du bureau.'}</div>` : ''}
+  ${C.reg ? `<div class="rest" style="margin-top:12px"><b>${C.reg} membre${C.reg > 1 ? 's' : ''} pas à jour en 2026</b> : sans paiement complet avant le ${fdmy(R.dl26)}, ${C.reg > 1 ? 'ils seront signalés' : 'il sera signalé'} à radier.</div>` : ''}
   <div class="kpis" style="margin-top:12px">
     <div class="kpi"><small>Membres réguliers</small><b>${C.ok}</b><small>sur ${all.length}</small></div>
-    <div class="kpi al"><small>Membres en retard</small><b>${C.retard + C.alerte}</b><small>${C.alerte} en alerte de radiation</small></div>
-    <div class="kpi"><small>En période de régularisation</small><b>${C.reg}</b><small>${all.filter(x => x.s.st === 'reg' && x.s.late.length).length} aussi en retard sur ${R27Y}</small></div>
+    <div class="kpi al"><small>Membres en retard</small><b>${C.retard + C.notif + C.alerte}</b><small>${C.notif} notifiés · ${C.alerte} en alerte</small></div>
+    <div class="kpi"><small>En régularisation</small><b>${C.notif + C.reg}</b><small>${C.notif} notification${C.notif > 1 ? 's' : ''} · ${C.reg} retard 2026</small></div>
     <div class="kpi"><small>Membres radiés</small><b>${C.rad}</b><small>validés par le bureau</small></div></div>
   <div class="kpis" style="margin-top:12px">
-    <div class="kpi"><small>Cotisations ${R27Y} attendues</small><b>${um(att)}</b><small>12 échéances × membres (hors radiés)</small></div>
-    <div class="kpi"><small>Total encaissé ${R27Y}</small><b>${um(enc)}</b><small>${att ? Math.round(enc / att * 100) : 0} % de l’année · ${um(dueNow)} échu non payé</small></div>
-    <div class="kpi al"><small>Total des arriérés (avant ${R27Y})</small><b>${um(arr)}</b><small>${um(arrEnc)} déjà récupérés</small></div></div>
+    <div class="kpi"><small>Cotisations ${y} attendues</small><b>${um(att)}</b><small>12 échéances × membres (hors radiés)</small></div>
+    <div class="kpi"><small>Total encaissé ${y}</small><b>${um(enc)}</b><small>${att ? Math.round(enc / att * 100) : 0} % · ${um(dueNow)} échu non payé (toutes années)</small></div>
+    <div class="kpi al"><small>Retard de 2026</small><b>${um(arr)}</b><small>${n26} membre${n26 > 1 ? 's' : ''} · ${um(arrEnc)} déjà récupérés</small></div></div>
   <div class="tools" style="margin-top:16px"><input id="r27q" type="search" placeholder="Rechercher un membre…" aria-label="Rechercher un membre" value="${esc(q)}"></div>
-  <div class="chips">${[['tous', 'Tous', all.length], ['irr', 'Mois irréguliers', all.filter(x => irr(x) && x.s.st !== 'rad').length], ['ok', 'Réguliers', C.ok], ['retard', 'En retard', C.retard], ['reg', 'En régularisation', C.reg], ['alerte', 'Alerte radiation', C.alerte], ['rad', 'Radiés', C.rad]].map(([k, l, c]) => `<button class="chip" data-r27f="${k}" aria-pressed="${r27Filt === k}">${l} (${c})</button>`).join('')}</div>
-  <div class="legend"><span style="--c:var(--ok)">Payé</span><span style="--c:#e9a23b">Partiel</span><span style="--c:var(--bad)">En retard</span><span style="--c:var(--line)">À venir</span></div>
-  <div class="list">${rows.length ? `<div class="tbl"><table><thead><tr><th>#</th><th>Membre</th><th>Cat.</th><th>Échéances ${R27Y}</th><th>Mois irréguliers</th><th class="r">Reste ${R27Y}</th><th class="r">Arriérés</th><th>Délai</th><th>État</th></tr></thead><tbody>` +
+  <div class="chips">${[['tous', 'Tous', all.length], ['irr', 'Mois irréguliers', act.filter(irr).length], ['ok', 'Réguliers', C.ok], ['retard', 'En retard', C.retard], ['notif', 'Notification', C.notif], ['alerte', 'Alerte radiation', C.alerte], ['reg', 'Retard 2026', C.reg], ['rad', 'Radiés', C.rad]].map(([k, l, c]) => `<button class="chip" data-r27f="${k}" aria-pressed="${r27Filt === k}">${l} (${c})</button>`).join('')}</div>
+  <div class="legend"><span style="--c:var(--ok)">Payé</span><span style="--c:#e9a23b">Partiel</span><span style="--c:var(--bad)">Impayé</span><span style="--c:var(--line)">À venir</span></div>
+  <div class="list">${rows.length ? `<div class="tbl"><table><thead><tr><th>#</th><th>Membre</th><th>Échéances ${y}</th><th>Mois irréguliers</th><th class="r">Reste ${y}</th><th class="r">Retard 2026</th><th>État</th></tr></thead><tbody>` +
             rows.map(({ m, n, s }) => {
-                const e = r27E(m), t = MST[s.st], irrTxt = [...s.late.map(i => MC[i] + ' ' + R27Y), ...(s.a.months.length ? [`${s.a.months.length} mois avant ${R27Y}`] : []), ...(s.a.fdcRest ? ['fonds de caisse'] : [])].join(', ');
-                return `<tr data-r27m="${esc(m.id)}" tabindex="0"><td>${n}</td><td class="nm">${esc(m.nom)}</td><td>${s.cat}</td>
-    <td><span class="strip" aria-hidden="true">${e.map((x, i) => { const z = echSt(x, i, s.rd.st === 'rad' ? s.rd.d : ''); return `<i class="${z === 'ok' ? 'p' : z === 'du' ? 'r' : z === 'part' ? 'pt' : 'n'}"></i>`; }).join('')}</span></td>
-    <td class="sub" style="max-width:260px">${esc(irrTxt) || '—'}</td><td class="r nw">${um(s.reste27)}</td><td class="r nw"><b>${s.a.reste ? um(s.a.reste) : '—'}</b></td>
-    <td class="nw">${s.a.reste && s.st !== 'rad' ? (s.days >= 0 ? `${fdmy(s.dl)} (${s.days} j)` : `dépassé (${fdmy(s.dl)})`) : '—'}</td><td><span class="tag ${t[0]}">${t[1]}</span></td></tr>`;
+                const e = ech(m, y), t = MST[s.st], irrTxt = [...s.late.map(o => MC[o.i] + ' ' + o.y), ...(s.a.months.length ? [`${s.a.months.length} mois en 2026`] : []), ...(s.a.fdcRest ? ['fonds de caisse'] : [])].join(', ');
+                return `<tr data-r27m="${esc(m.id)}" tabindex="0"><td>${n}</td><td class="nm">${esc(m.nom)}</td>
+    <td><span class="strip" aria-hidden="true">${e.map((x, i) => { const z = echSt(x, y, i, s.radD); return `<i class="${z === 'ok' ? 'p' : z === 'du' ? 'r' : z === 'part' ? 'pt' : 'n'}"></i>`; }).join('')}</span></td>
+    <td class="sub" style="max-width:260px">${esc(irrTxt) || '—'}</td><td class="r nw">${um(s.reste)}</td><td class="r nw"><b>${s.a.reste ? um(s.a.reste) : '—'}</b></td>
+    <td><span class="tag ${t[0]}">${t[1]}</span>${s.why ? `<br><small class="sub">${esc(s.why)}</small>` : ''}</td></tr>`;
             }).join('') + '</tbody></table></div>' : '<div class="empty">Aucun membre dans cette catégorie.</div>'}</div>`;
         const qi = $('#r27q');
-        qi.oninput = () => { const p = qi.selectionStart; r27Render(); const n = $('#r27q'); n.focus(); try {
-            n.setSelectionRange(p, p);
+        qi.oninput = () => { const p = qi.selectionStart; r27Render(); const nq = $('#r27q'); nq.focus(); try {
+            nq.setSelectionRange(p, p);
         }
         catch (e) { } };
+        $('#r27y').onchange = e => { r27Yr = +e.target.value; r27Render(); };
         $('#r27hist').onclick = () => r27Hist();
         if ($('#r27cfg'))
             $('#r27cfg').onclick = r27Cfg;
     }
-    /* --- fiche d'un membre : échéances, arriérés, paiements, radiation */
-    function r27Detail(id) {
-        const m = S.m.find(x => x.id === id), R = R27();
+    /* --- fiche d'un membre */
+    function r27Detail(id, yy) {
+        const m = S.m.find(x => x.id === id), R = r27Mig(R27());
         if (!m || !R)
             return;
-        const s = r27State(m), e = r27E(m), t = MST[s.st], pay = canPay(), rad = canRad(), prop = !pay && !!myRole();
-        const ops = R.ops.filter(o => o.mid === m.id).slice(0, 12);
-        open(`<div class="dh"><h2>${esc(m.nom)}</h2><p><span class="tag ${t[0]}" style="background:#fff">${t[1]}</span> · catégorie ${s.cat} : ${s.cat === 1 ? 'a déjà cotisé (6 mois)' : 'n’a jamais cotisé (3 mois)'} · ${um(m.taux)} par mois</p></div><div class="db">
-   <h3 style="margin:0">Échéances ${R27Y}</h3>
+        const y = yy || r27Yr || curYr(), s = r27State(m), e = ech(m, y), t = MST[s.st], pay = canPay(), rad = canRad(), prop = !pay && !!myRole();
+        const ops = R.ops.filter(o => o.mid === m.id).slice(0, 12), yopts = [];
+        for (let k = R27Y; k <= RY_MAX; k++)
+            yopts.push(`<option${k === y ? ' selected' : ''}>${k}</option>`);
+        const restAll = restCot(m), after26 = r27Today() > new Date(R.dl26 + 'T23:59:59');
+        open(`<div class="dh"><h2>${esc(m.nom)}</h2><p><span class="tag ${t[0]}" style="background:#fff">${t[1]}</span>${s.why ? ' · ' + esc(s.why) : ''} · ${um(m.taux)} par mois</p></div><div class="db">
+   ${s.st === 'notif' && s.avant != null ? `<div class="rest"><b>Notification de régularisation</b> : ${s.streak} mois de suite impayés. Encore ${s.avant} mois sans payer et le membre sera signalé à radier.</div>` : ''}
+   <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><h3 style="margin:0">Échéances</h3><select id="r27dy" aria-label="Année">${yopts.join('')}</select></div>
    <div class="tbl"><table><thead><tr><th>Mois</th><th class="r">Exigible</th><th class="r">Payé</th><th class="r">Reste</th><th>Date</th><th>Statut</th>${pay ? '<th></th>' : ''}</tr></thead><tbody>
-   ${e.map((x, i) => { const z = echSt(x, i, s.rd.st === 'rad' ? s.rd.d : ''), T = ST27[z]; return `<tr><td>${MOIS[i]}</td><td class="r nw">${um(x.du)}</td><td class="r nw">${um(x.p)}</td><td class="r nw"><b>${um(Math.max(0, x.du - x.p))}</b></td><td class="nw">${esc(fdmy(x.d))}</td><td>${z === 'rad' ? '<span class="tag t-na">Radié</span>' : `<span class="tag ${T[0]}">${T[1]}</span>`}</td>${pay ? `<td><button class="ic" data-r27ed="${i}">Corriger</button></td>` : ''}</tr>`; }).join('')}
+   ${e.map((x, i) => { const z = echSt(x, y, i, s.radD), T = ST27[z]; return `<tr><td>${MOIS[i]}</td><td class="r nw">${um(x.du)}</td><td class="r nw">${um(x.p)}</td><td class="r nw"><b>${um(Math.max(0, x.du - x.p))}</b></td><td class="nw">${esc(x.d === 'avant' ? 'avant 2027' : fdmy(x.d))}</td><td>${z === 'rad' ? '<span class="tag t-na">Radié</span>' : `<span class="tag ${T[0]}">${T[1]}</span>`}</td>${pay ? `<td><button class="ic" data-r27ed="${i}">Corriger</button></td>` : ''}</tr>`; }).join('')}
    </tbody></table></div>
-   <div class="facts"><div><small>Attendu ${R27Y}</small><b>${um(s.att)}</b></div><div><small>Payé ${R27Y}</small><b>${um(s.enc)}</b></div><div><small>Reste ${R27Y}</small><b>${um(s.reste27)}</b></div></div>
-   <h3 style="margin:6px 0 0">Arriérés antérieurs à ${R27Y} (suivis à part)</h3>
-   ${s.a.reste ? `<div class="rest"><b>${um(s.a.reste)}</b> à régulariser avant le <b>${fdmy(s.dl)}</b> ${s.days >= 0 ? `(${s.days} jour${s.days > 1 ? 's' : ''} restants)` : '(délai dépassé)'}<br>
-     ${s.a.months.length ? `${s.a.months.length} mois : ${s.a.months.map(lab).join(', ')} (${um(s.a.months.length * m.taux)})<br>` : ''}${s.a.fdcRest ? `Fonds de caisse non soldé : ${um(s.a.fdcRest)}<br>` : ''}${s.a.cred ? `Déjà versé en acompte : ${um(s.a.cred)}` : ''}</div>` : `<div class="rest okk"><b>Aucun arriéré</b> antérieur à ${R27Y}.</div>`}
-   ${s.st !== 'rad' && (pay || prop) ? `<div class="f" id="r27pf"><label>Type de paiement<select id="r27k"><option value="m27">Cotisation ${R27Y} (mois les plus anciens d’abord)</option>${s.a.reste ? `<option value="arr">Arriérés antérieurs à ${R27Y}</option>` : ''}</select></label>
+   <div class="facts"><div><small>Attendu ${y}</small><b>${um(s.att)}</b></div><div><small>Payé ${y}</small><b>${um(s.enc)}</b></div><div><small>Échu impayé</small><b>${um(s.dueNow)}</b></div></div>
+   <h3 style="margin:6px 0 0">Retard de 2026 (suivi à part)</h3>
+   ${s.a.reste ? `<div class="rest"><b>${um(s.a.reste)}</b> ${after26 ? `non soldé au ${fdmy(R.dl26)} : alerte de radiation tant qu’il n’est pas payé en entier.` : `à solder avant le <b>${fdmy(R.dl26)}</b>, sinon le membre sera signalé à radier.`}<br>
+     ${s.a.months.length ? `${s.a.months.length} mois : ${s.a.months.map(lab).join(', ')} (${um(s.a.months.length * m.taux)})<br>` : ''}${s.a.fdcRest ? `Fonds de caisse non soldé : ${um(s.a.fdcRest)}<br>` : ''}${s.a.cred ? `Déjà versé en acompte : ${um(s.a.cred)}` : ''}</div>` : `<div class="rest okk"><b>À jour pour 2026.</b></div>`}
+   ${s.st !== 'rad' && (pay || prop) ? `<div class="f"><label>Type de paiement<select id="r27k"><option value="m27">Cotisations (mois les plus anciens d’abord, depuis ${R27Y})</option>${s.a.reste ? `<option value="arr">Retard de 2026</option>` : ''}</select></label>
      <label>Montant (UM)<span class="two"><input id="r27v" type="number" min="1" step="100" inputmode="numeric"><button class="pri" type="button" id="r27go">${pay ? 'Encaisser' : 'Proposer'}</button></span></label>
-     <p class="hint" id="r27h">Un paiement de ${R27Y} ne règle jamais un arriéré, et inversement.${pay ? '' : ' Votre proposition sera validée par une personne autorisée.'}</p></div>` : ''}
-   ${(s.st === 'alerte' || s.st === 'reg' || s.st === 'rad' || s.rd.st) && (rad || myRole()) ? `<div class="adhbox"><div class="ah"><b>Radiation</b>${s.rd.st ? `<span class="tag t-na">${s.rd.st === 'rad' ? 'Radié le ' + fdmy(s.rd.d) : 'Délai accordé' + (s.rd.jusqu ? ' jusqu’au ' + fdmy(s.rd.jusqu) : '')}</span>` : ''}</div>
-     ${s.st === 'alerte' ? `<p class="hint" style="margin:0">Le délai de régularisation est dépassé : la radiation doit être validée par ${rad ? 'vous (personne autorisée)' : 'l’administrateur ou un membre habilité'}.</p>` : ''}
-     <div class="acts">${s.st === 'rad' ? (rad ? '<button data-r27r="reint">Réintégrer</button>' : '') : `${s.st === 'alerte' || s.st === 'reg' ? `<button class="dan" data-r27r="rad">${rad ? 'Prononcer la radiation' : 'Proposer la radiation'}</button>` : ''}${rad && s.st === 'alerte' ? '<button data-r27r="maintenu">Accorder un délai</button>' : ''}`}</div></div>` : ''}
+     <p class="hint" id="r27h">Un paiement de cotisation ne règle jamais le retard de 2026, et inversement.${pay ? '' : ' Votre proposition sera validée par une personne autorisée.'}</p></div>` : ''}
+   ${(s.st === 'alerte' || s.st === 'notif' || s.st === 'reg' || s.st === 'rad' || s.rd.st) && (rad || myRole()) ? `<div class="adhbox"><div class="ah"><b>Radiation</b>${s.rd.st ? `<span class="tag t-na">${s.rd.st === 'rad' ? 'Radié le ' + fdmy(s.rd.d) : 'Délai accordé' + (s.rd.jusqu ? ' jusqu’au ' + fdmy(s.rd.jusqu) : '')}</span>` : ''}</div>
+     ${s.st === 'alerte' ? `<p class="hint" style="margin:0">Alerte de radiation (${esc(s.why)}) : à valider par ${rad ? 'vous (personne autorisée)' : 'l’administrateur ou un membre habilité'}.</p>` : ''}
+     <div class="acts">${s.st === 'rad' ? (rad ? '<button data-r27r="reint">Réintégrer</button>' : '') : `${s.st === 'alerte' ? `<button class="dan" data-r27r="rad">${rad ? 'Prononcer la radiation' : 'Proposer la radiation'}</button>` : ''}${rad && (s.st === 'alerte' || s.st === 'notif' || s.st === 'reg') ? '<button data-r27r="maintenu">Accorder un délai</button>' : ''}`}</div></div>` : ''}
    ${ops.length ? `<h3 style="margin:6px 0 0">Historique</h3><div class="sub" style="font-size:13px">${ops.map(o => `<div>${fdt(o.at)} · <b>${esc(o.op)}</b> · ${esc(o.detail)} · par ${esc(o.who)}</div>`).join('')}</div>` : ''}
    <div class="acts"><button data-close>Fermer</button></div></div>`);
+        $('#r27dy').onchange = ev => r27Detail(m.id, +ev.target.value);
         const ki = $('#r27k'), vi = $('#r27v'), hi = $('#r27h');
         if (ki) {
-            const upd = () => { const max = ki.value === 'm27' ? s.reste27 : s.a.reste; vi.max = max; vi.placeholder = 'max ' + max; };
+            const mx = () => ki.value === 'm27' ? restAll : s.a.reste, upd = () => { vi.max = mx(); vi.placeholder = 'max ' + mx(); };
             ki.onchange = upd;
             upd();
             $('#r27go').onclick = async () => {
-                const v = Math.round(+vi.value || 0), k = ki.value, max = k === 'm27' ? s.reste27 : s.a.reste;
-                if (v <= 0 || v > max) {
+                const val = Math.round(+vi.value || 0), k = ki.value, max = mx();
+                if (val <= 0 || val > max) {
                     hi.textContent = `Montant entre 1 et ${um(max)}.`;
                     return;
                 }
                 if (pay) {
                     try {
                         snap('Paiement enregistré');
-                        const j = r27Apply(m, k, v, '');
+                        const j = r27Apply(m, k, val, '');
                         save();
                         render();
                         r27Render();
-                        r27Detail(m.id);
+                        r27Detail(m.id, y);
                         note('Encaissé · reçu N° ' + j.no + ' dans la fiche du membre.');
                     }
                     catch (x) {
@@ -3473,7 +3536,7 @@ body{padding-bottom:80px}
                     }
                 }
                 else {
-                    const ok = await propose('r27pay', `${k === 'm27' ? 'Cotisation ' + R27Y : 'Arriérés'} · ${m.nom}`, v, { mid: m.id, k, v });
+                    const ok = await propose('r27pay', `${k === 'm27' ? 'Cotisation' : 'Retard 2026'} · ${m.nom}`, val, { mid: m.id, k, v: val });
                     if (ok !== false) {
                         dlg.close();
                         note('Proposition envoyée pour validation.');
@@ -3481,16 +3544,16 @@ body{padding-bottom:80px}
                 }
             };
         }
-        dlg.querySelectorAll('[data-r27ed]').forEach(b => b.onclick = () => r27Edit(m, +b.dataset.r27ed));
+        dlg.querySelectorAll('[data-r27ed]').forEach(b => b.onclick = () => r27Edit(m, y, +b.dataset.r27ed));
         dlg.querySelectorAll('[data-r27r]').forEach(b => b.onclick = () => r27RadDlg(m, b.dataset.r27r));
     }
-    function r27Edit(m, i) {
-        const x = r27E(m)[i];
-        open(`<div class="dh"><h2>Corriger ${MOIS[i]} ${R27Y}</h2><p>${esc(m.nom)} · la correction est enregistrée dans l’historique (avant / après).</p></div><div class="db f" id="r27ef">
+    function r27Edit(m, y, i) {
+        const x = ech(m, y)[i];
+        open(`<div class="dh"><h2>Corriger ${MOIS[i]} ${y}</h2><p>${esc(m.nom)} · la correction est enregistrée dans l’historique (avant / après).</p></div><div class="db f" id="r27ef">
   <div class="two"><label>Montant exigible<input name="du" type="number" min="0" step="100" value="${x.du}"></label><label>Montant payé<input name="p" type="number" min="0" step="100" value="${x.p}"></label></div>
   <label>Date de paiement<input name="d" type="date" value="${/^\d{4}-/.test(x.d) ? x.d : ''}"></label><label>Motif de la correction<input name="mo" required></label><p class="hint" id="r27ee"></p>
   <div class="acts"><button class="pri" type="button" id="r27es">Enregistrer</button><button type="button" id="r27eb">Retour</button></div></div>`);
-        $('#r27eb').onclick = () => r27Detail(m.id);
+        $('#r27eb').onclick = () => r27Detail(m.id, y);
         $('#r27es').onclick = () => {
             const g = n => $('#r27ef').querySelector(`[name=${n}]`).value, du = Math.max(0, +g('du') || 0), p = Math.max(0, +g('p') || 0), mo = g('mo').trim();
             if (!mo) {
@@ -3506,11 +3569,11 @@ body{padding-bottom:80px}
             x.du = du;
             x.p = p;
             x.d = g('d') || (p ? x.d : '');
-            r27Log('correction', m, `${MOIS[i]} ${R27Y} : ${av} → exigible ${um(du)}, payé ${um(p)}, date ${fdmy(x.d)} · motif : ${mo}`);
+            r27Log('correction', m, `${MOIS[i]} ${y} : ${av} → exigible ${um(du)}, payé ${um(p)}, date ${fdmy(x.d)} · motif : ${mo}`);
             save();
             render();
             r27Render();
-            r27Detail(m.id);
+            r27Detail(m.id, y);
         };
     }
     function r27RadDlg(m, act) {
@@ -3519,8 +3582,7 @@ body{padding-bottom:80px}
   <div class="acts"><button class="pri${act === 'rad' ? ' dan' : ''}" type="button" id="r27rg">${T}</button><button type="button" id="r27rb">Retour</button></div></div>`);
         $('#r27rb').onclick = () => r27Detail(m.id);
         $('#r27rg').onclick = async () => {
-            var _a;
-            const f = $('#r27rf'), mo = f.querySelector('[name=mo]').value.trim(), j = ((_a = f.querySelector('[name=j]')) === null || _a === void 0 ? void 0 : _a.value) || '';
+            const f = $('#r27rf'), mo = f.querySelector('[name=mo]').value.trim(), jEl = f.querySelector('[name=j]'), j = jEl ? jEl.value : '';
             if (act === 'rad' && !mo) {
                 $('#r27re').textContent = 'Indiquez le motif.';
                 return;
@@ -3556,9 +3618,10 @@ body{padding-bottom:80px}
     function r27Cfg() {
         if (!ADM())
             return;
-        const R = R27(), opt = (sel, v, l) => `<option value="${v}"${sel === v ? ' selected' : ''}>${l}</option>`, cur = a => a.includes('secretary') ? 'bureau' : a.includes('treasurer') ? 'tres' : 'admin';
-        open(`<div class="dh"><h2>Délais et validation ${R27Y}</h2><p>Réservé à l’administrateur. Chaque changement est tracé.</p></div><div class="db f" id="r27cf">
-  <div class="two"><label>Délai « déjà cotisé » (6 mois)<input name="dl1" type="date" value="${R.dl1}"></label><label>Délai « jamais cotisé » (3 mois)<input name="dl2" type="date" value="${R.dl2}"></label></div>
+        const R = r27Mig(R27()), opt = (sel, v, l) => `<option value="${v}"${sel === v ? ' selected' : ''}>${l}</option>`, cur = a => a.includes('secretary') ? 'bureau' : a.includes('treasurer') ? 'tres' : 'admin';
+        open(`<div class="dh"><h2>Règles et validation</h2><p>Réservé à l’administrateur. Chaque changement est tracé.</p></div><div class="db f" id="r27cf">
+  <div class="two"><label>Mois de suite impayés avant la notification<input name="nn" type="number" min="1" max="12" value="${R.nNotif}"></label><label>Mois de plus avant l’alerte de radiation<input name="nr" type="number" min="1" max="12" value="${R.nRad}"></label></div>
+  <label>Date limite pour solder le retard de 2026<input name="dl" type="date" value="${R.dl26}"></label>
   <label>Qui peut enregistrer, corriger et valider les paiements ?<select name="vp">${opt(cur(PERM.pay), 'admin', 'Administrateur seulement')}${opt(cur(PERM.pay), 'tres', 'Administrateur et trésorier(e)s de l’AEET')}</select></label>
   <label>Qui peut valider les radiations ?<select name="vr">${opt(cur(PERM.rad), 'admin', 'Administrateur seulement')}${opt(cur(PERM.rad), 'tres', 'Administrateur et trésorier(e)s')}${opt(cur(PERM.rad), 'bureau', 'Administrateur, trésorier(e)s et secrétaires')}</select></label>
   <p class="hint">Les personnes non autorisées peuvent seulement proposer : la proposition arrive dans « À valider ».</p><p class="hint" id="r27ce"></p>
@@ -3576,12 +3639,14 @@ body{padding-bottom:80px}
                 $('#r27ce').textContent = 'Réglage des droits non enregistré : ' + x.message;
                 return;
             }
-            if (g('dl1') !== R.dl1 || g('dl2') !== R.dl2) {
-                r27Log('délais', null, `${fdmy(R.dl2)} / ${fdmy(R.dl1)} → ${fdmy(g('dl2'))} / ${fdmy(g('dl1'))}`);
-                R.dl1 = g('dl1');
-                R.dl2 = g('dl2');
+            const nn = Math.max(1, +g('nn') || 3), nr = Math.max(1, +g('nr') || 3), dl = g('dl') || R.dl26;
+            if (nn !== R.nNotif || nr !== R.nRad || dl !== R.dl26) {
+                r27Log('règles', null, `notification ${R.nNotif} → ${nn} mois · radiation +${R.nRad} → +${nr} mois · limite 2026 ${fdmy(R.dl26)} → ${fdmy(dl)}`);
+                R.nNotif = nn;
+                R.nRad = nr;
+                R.dl26 = dl;
             }
-            snap('Réglages 2027 enregistrés');
+            snap('Règles enregistrées');
             save();
             dlg.close();
             r27Render();
@@ -3600,6 +3665,9 @@ body{padding-bottom:80px}
     });
     document.addEventListener('keydown', e => { const r = e.target.closest && e.target.closest('tr[data-r27m]'); if (r && e.key === 'Enter')
         r27Detail(r.dataset.r27m); });
+    function r27Members() { return S.m; }
+    function r27Set(k, v) { if (k === "yr")
+        r27Yr = v; }
     /* ===== Documents officiels AEET : copie protégée sur le serveur (lisible seulement après connexion) ===== */
     const DOC_EMB = Object.keys(DOCSRC.pages || {}).length > 0;
     let docLoaded = DOC_EMB;
