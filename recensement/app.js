@@ -2,9 +2,9 @@
 {
 const $=i=>document.getElementById(i),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const LIENS=['Père','Mère','Oncle','Tante','Grand-père','Grand-mère','Frère','Sœur','Tuteur','Autre proche'];
-const PIECES=["Carte nationale d'identité",'Passeport','Extrait de naissance','Certificat de nationalité','Carte de séjour','Acte de mariage','Jugement','Autre'];
+const PIECES=["Carte nationale d'identité",'Passeport','Extrait de naissance','Acte de naissance','Certificat de nationalité','Carte de séjour','Acte de mariage','Jugement','Autre'];
 const MANQ=['Acte de naissance','Numéro national (NNI)',"Carte d'identité",'Certificat de nationalité','Passeport'];
-const SIT={enfant:['Sans papiers','Dossier déposé','Papiers obtenus'],personne:['Sans papiers','Dossier en cours','A ses papiers']};
+const SIT={enfant:['Sans papiers','Dossier déposé','Papiers obtenus'],personne:['Sans papiers','Dossier en cours','A ses papiers','A un autre papier']};
 const ADR=[['village','Village ou localité'],['commune','Commune'],['moughataa','Moughataa'],['wilaya','Wilaya']];
 const ID=[['prenom','Prénom'],['nom','Nom de famille'],['nomAr','Nom en arabe (facultatif)'],['sexe','Sexe',['','Garçon / Homme','Fille / Femme']],['naissance','Date de naissance','date'],['annee','Ou année approximative','num'],['lieuN','Lieu de naissance']];
 const F={
@@ -33,7 +33,7 @@ function draw(){
  if(!loaded)return;
  const q=norm($('q').value).split(/\s+/).filter(Boolean),s=$('fS').value,all=tab==='enfant'?E:P;
  const L=all.filter(r=>(!s||r.situation===s)&&q.every(w=>norm([r.prenom,r.nom,r.nomAr,r.village,r.nni,r.numero,r.pere,r.mere,r.tel,...(r.proches||[]).flatMap(p=>[p.nom,p.nni])].join(' ')).includes(w))).sort((a,b)=>full(a).localeCompare(full(b),'fr'));
- $('list').innerHTML=L.map(r=>`<li><button data-id="${esc(r.id)}"><span><b>${esc(full(r))}</b><small>${esc([r.type==='personne'?r.role:'',age(r),r.village,r.type==='personne'&&r.nni?'NNI '+r.nni:''].filter(Boolean).join(', '))}</small>${r.type==='enfant'?`<small>${(r.proches||[]).length?esc(r.proches.map(p=>p.lien+(p.nni?', NNI '+p.nni:'')).join(' ; ')):'Aucun justificatif'}</small>`:''}</span><span class="tag ${['no','mid','ok'][SIT[r.type].indexOf(r.situation)]||'no'}">${esc(r.situation)}</span></button></li>`).join('')
+ $('list').innerHTML=L.map(r=>`<li><button data-id="${esc(r.id)}"><span><b>${esc(full(r))}</b><small>${esc([r.type==='personne'?r.role:'',age(r),r.village,r.type==='personne'&&r.nni?'NNI '+r.nni:'',r.type==='personne'&&!r.nni&&r.piece?[r.piece,r.numero].filter(Boolean).join(' '):''].filter(Boolean).join(', '))}</small>${r.type==='enfant'?`<small>${(r.proches||[]).length?esc(r.proches.map(p=>p.lien+(p.nni?', NNI '+p.nni:'')).join(' ; ')):'Aucun justificatif'}</small>`:''}</span><span class="tag ${['no','mid','ok','mid'][SIT[r.type].indexOf(r.situation)]||'no'}">${esc(r.situation)}</span></button></li>`).join('')
  ||`<li class="empty"><b>${all.length?'Aucune fiche trouvée':'Aucune fiche pour le moment'}</b>${all.length?'Changez la recherche ou le filtre.':'Touchez le bouton jaune pour commencer.'}</li>`;
 }
 function filt(){$('fS').innerHTML='<option value="">Toutes les situations</option>'+SIT[tab].map(s=>`<option>${s}</option>`).join('')}
@@ -178,7 +178,7 @@ async function fiche(D,r,im){
  if(im){for(const s of r.scans||[])await D.img(s,(r.type==='enfant'?"Pièce de l'enfant : ":'Pièce : ')+full(r));for(const p of r.proches||[])for(const s of p.scans||[])await D.img(s,`${p.lien} : ${p.nom||'nom non précisé'}${p.piece?', '+p.piece:''}`)}}
 async function liste(D,t,L){await D.h(`${t} (${L.length})`,32);if(!L.length)return D.kv([['Résultat','Aucune fiche']]);
  if(L[0].type==='enfant')await D.table([['N°',6],['Nom de l’enfant',34],['Justificatif',14],['NNI',18],['Situation',16],['Envoyé le',14]],L.map((r,i)=>[i+1,full(r),(r.proches||[]).map(p=>p.lien).join('\n'),(r.proches||[]).map(p=>p.nni||'-').join('\n'),r.situation,dfr((r.cree||'').slice(0,10))]));
- else await D.table([['N°',6],['Nom complet',24],['Rôle',15],['Naissance',15],['NNI',17],['Téléphone',15],['Village',15],['Situation',14]],L.map((r,i)=>[i+1,full(r),r.role,born(r),r.nni,r.tel,r.village,r.situation]))}
+ else await D.table([['N°',6],['Nom complet',27],['Rôle',15],['Papier',18],['NNI ou numéro',18],['Situation',16],['Envoyé le',14]],L.map((r,i)=>[i+1,full(r),r.role,r.piece||(r.nni?'NNI':'Aucun'),r.nni||r.numero,r.situation,dfr((r.cree||'').slice(0,10))]))}
 const fn=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^\p{L}\d]+/gu,' ').trim().replace(/ /g,'_')+'.pdf';
 async function saveF(D,name){const b=await D.done();if(!dl)return 'Le téléchargement n’est pas disponible ici.';
  try{await dl.save({filename:fn(name),data:b});return 'PDF prêt.'}catch(e){return e?.code==='declined'?'Téléchargement annulé.':e?.code==='host_unavailable'?'Ouvrez la page dans Chrome pour enregistrer le fichier.':'Le PDF n’a pas pu être enregistré. Réessayez.'}}
