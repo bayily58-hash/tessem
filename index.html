@@ -322,6 +322,7 @@ td .strip i{height:12px}
     <p class="lead">Association des Élèves et des Étudiants de Tessem (AEET)</p>
     <hr>
     <div id="dlist"></div>
+    <div class="acts" id="docadm" style="margin-top:14px;display:none"><button class="pri" type="button" id="docAdd">＋ Ajouter un document officiel</button></div>
   </section>
   <section class="offi fn">
     <h3>Rôle de chaque document</h3>
@@ -1181,6 +1182,8 @@ body{padding-bottom:80px}
         $('#v-cot').hidden = v !== 'cot';
         $('#v-act').hidden = v !== 'act';
         $('#v-doc').hidden = v !== 'doc';
+        if (v === 'doc' && document.readyState !== 'loading')
+            setTimeout(renderD, 0);
         $('#v-dash').hidden = v !== 'dash';
         $('#v-r27').hidden = v !== 'r27';
         if (v === 'r27')
@@ -1237,8 +1240,9 @@ body{padding-bottom:80px}
     setTimeout(() => { getDls(); }, 300);
     function note(m) { $('#tmsg').textContent = m; $('#undo').style.display = 'none'; $('#toast').style.display = 'flex'; clearTimeout(tt); tt = setTimeout(() => { $('#toast').style.display = 'none'; $('#undo').style.display = ''; }, 6000); }
     function renderD() {
+        $('#docadm').style.display = ADM() && !inFrame ? '' : 'none';
         $('#dlist').innerHTML = DOCS.map(d => `<div class="drow">${svg(d.ic)}<div><b>${d.nom}</b><small>${d.meta}</small></div>
-   <div class="d3"><button class="c" data-dview="${d.k}">${svg('eye')}Consulter</button><button data-ddl="${d.k}">${svg('dl')}Télécharger le PDF</button><button data-dpr="${d.k}">${svg('pr')}Imprimer</button></div></div>`).join('');
+   <div class="d3"><button class="c" data-dview="${d.k}">${svg('eye')}Consulter</button><button data-ddl="${d.k}">${svg('dl')}Télécharger le PDF</button><button data-dpr="${d.k}">${svg('pr')}Imprimer</button>${d.plus && ADM() ? `<button class="dan" data-docdel="${d.k}">Supprimer</button>` : ''}</div></div>`).join('');
         $('#dfn').innerHTML = DOCS.map(d => `<tr><td><b>${d.nom}</b></td><td>${d.fn}</td></tr>`).join('');
         renderV();
     }
@@ -3671,6 +3675,90 @@ body{padding-bottom:80px}
     /* ===== Documents officiels AEET : copie protégée sur le serveur (lisible seulement après connexion) ===== */
     const DOC_EMB = Object.keys(DOCSRC.pages || {}).length > 0;
     let docLoaded = DOC_EMB;
+    /* Documents ajoutés par l'administrateur : leur titre est gardé sur le serveur avec le PDF */
+    function docPut(k, x) {
+        if (!x.nom || !/^[a-z0-9-]+$/.test(k) || DOCS.some(d => d.k === k))
+            return;
+        DOCS.push({ k, plus: 1, ic: 'pv', nom: esc(x.nom), meta: esc(x.meta || ''), fn: esc(x.fn || ''), file: String(x.nom).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z0-9]+/g, '_').replace(/^_|_$/g, '') + '_AEET.pdf' });
+    }
+    async function docImg(f) {
+        const u = await readUrl(f), im = new Image();
+        await new Promise((ok, ko) => { im.onload = ok; im.onerror = () => ko(new Error('Image illisible : ' + f.name)); im.src = u; });
+        const z = Math.min(1, 1240 / im.naturalWidth), c = document.createElement('canvas');
+        c.width = Math.round(im.naturalWidth * z);
+        c.height = Math.round(im.naturalHeight * z);
+        const g = c.getContext('2d');
+        g.fillStyle = '#fff';
+        g.fillRect(0, 0, c.width, c.height);
+        g.drawImage(im, 0, 0, c.width, c.height);
+        return c.toDataURL('image/jpeg', .8);
+    }
+    function docDlg() {
+        open(`<div class="dh"><h2>Ajouter un document officiel</h2><p>Visible par les comptes de l’application, après connexion.</p></div><style>#ndf label{display:grid;gap:5px;margin-bottom:12px;font-weight:600}#ndf input{width:100%;box-sizing:border-box;padding:10px;font:inherit;font-weight:400;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink)}</style><div class="db f" id="ndf">
+  <label>Titre<input name="nom" maxlength="90" placeholder="Procès-verbal du 28/12/2026"></label>
+  <label>Détail<input name="meta" maxlength="120" placeholder="Réunion du bureau"></label>
+  <label>Rôle du document<input name="fn" maxlength="160" placeholder="Garder la trace des décisions"></label>
+  <label>Fichier PDF<input name="pdf" type="file" accept="application/pdf,.pdf"></label>
+  <label>Images des pages, dans l’ordre des noms<input name="img" type="file" accept="image/jpeg,image/png" multiple></label>
+  <p class="hint" id="nde" role="status"></p><div class="acts"><button class="pri" type="button" id="ndgo">Enregistrer</button><button type="button" data-close>Annuler</button></div></div>`);
+        $('#ndgo').onclick = async () => {
+            const q = n => $('#ndf').querySelector(`[name=${n}]`), er = $('#nde'), bt = $('#ndgo'), nom = q('nom').value.trim(), f = q('pdf').files[0], im = [...q('img').files].sort((a, b) => a.name.localeCompare(b.name, 'fr', { numeric: true }));
+            if (!nom || !f || !im.length) {
+                er.textContent = 'Il faut le titre, le PDF et les images des pages.';
+                return;
+            }
+            if (!/pdf$/i.test(f.type || f.name) || f.size > 4 * 1024 * 1024) {
+                er.textContent = 'Choisissez un PDF de 4 Mo maximum.';
+                return;
+            }
+            bt.disabled = true;
+            er.textContent = 'Envoi en cours…';
+            try {
+                const pages = [];
+                for (const x of im)
+                    pages.push(await docImg(x));
+                const pdf = 'data:application/pdf;base64,' + String(await readUrl(f)).split(',')[1];
+                const k = nid('d'), data = { nom, meta: q('meta').value.trim(), fn: q('fn').value.trim(), pages, pdf };
+                await sbReq('/rest/v1/aeet_app_state', { method: 'POST', headers: { Prefer: 'return=minimal' }, body: JSON.stringify({ id: 'photo:doc-' + k, data, t: Date.now() }) });
+                DOCSRC.pages[k] = pages;
+                DOCSRC.pdf[k] = pdf;
+                docPut(k, data);
+                curDoc = k;
+                renderD();
+                dlg.close();
+                note('Document ajouté.');
+            }
+            catch (e) {
+                er.textContent = 'Document non enregistré : ' + e.message;
+                bt.disabled = false;
+            }
+        };
+    }
+    document.addEventListener('click', e => {
+        const t = e.target.closest('#docAdd,[data-docdel]');
+        if (!t || !ADM())
+            return;
+        if (t.id === 'docAdd')
+            return docDlg();
+        const k = t.dataset.docdel, i = DOCS.findIndex(d => d.k === k && d.plus);
+        if (i < 0)
+            return;
+        ask('Supprimer définitivement « ' + DOCS[i].nom + ' » ?', async () => {
+            try {
+                await sbReq('/rest/v1/aeet_app_state?id=eq.' + encodeURIComponent('photo:doc-' + k), { method: 'DELETE' });
+                DOCS.splice(DOCS.findIndex(d => d.k === k), 1);
+                delete DOCSRC.pages[k];
+                delete DOCSRC.pdf[k];
+                if (curDoc === k)
+                    curDoc = 'statuts';
+                renderD();
+                note('Document supprimé.');
+            }
+            catch (e) {
+                note('Suppression impossible : ' + e.message);
+            }
+        });
+    });
     async function docSync() {
         if (!sbActive())
             return;
@@ -3690,6 +3778,7 @@ body{padding-bottom:80px}
                     DOCSRC.pages[k] = r.data.pages;
                     if (r.data.pdf)
                         DOCSRC.pdf[k] = r.data.pdf;
+                    docPut(k, r.data);
                 } });
                 docLoaded = true;
                 if (!$('#v-doc').hidden)
