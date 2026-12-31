@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Recensement état civil</title><meta name="description" content="Formulaire pour recenser les enfants sans papiers et les personnes."><link rel="icon" href="data:,">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;600;700&family=Noto+Sans+Arabic:wght@400;700&display=swap">
+<link rel="stylesheet" href="style.css"></head>
+<body data-mode="public">
+<header><div class="w"><h1>Recensement état civil</h1><p>Enfants sans papiers et personnes, avec les justificatifs de la famille.</p></div></header>
+<main class="w" id="home">
+<div id="sent" role="status" hidden><b>Fiche envoyée. Merci !</b><span>La fiche de <strong id="sentN"></strong> est bien enregistrée.</span><button id="sentP">Télécharger cette fiche en PDF</button></div>
+<button class="g big" data-new="enfant">Recenser un enfant sans papiers</button>
+<button class="p big" data-new="personne">Recenser une personne</button>
+<div class="info"><b>À préparer</b><span>Pour un enfant : son nom, sa date de naissance, et la photo des papiers de son père, de sa mère, de son oncle ou d’un autre proche.</span><span>Pour une personne : la photo de sa pièce d’identité, si elle en a une.</span></div>
+<div class="info"><b>Vos informations</b><span>Ce recensement est fait par Brahim Mamadou Ly. Ce n’est pas un service de l’État : envoyer une fiche ne remplace pas une demande de papiers.</span><span>Lui seul peut lire les fiches et les photos envoyées. Pour corriger ou effacer une fiche, appelez ou écrivez sur WhatsApp au 41970894.</span></div>
+<p class="note">Brahim Mamadou Ly, 41970894, année 2026/2027</p></main>
+<dialog id="dF" aria-labelledby="fT"><div class="top"><h2 id="fT"></h2><button id="fX">Fermer</button></div><div class="in" id="fB"></div>
+<div class="bot"><p id="fErr" role="alert" hidden></p><button class="p" id="fOk">Enregistrer</button></div></dialog>
+<script src="app.js"></script></body></html>

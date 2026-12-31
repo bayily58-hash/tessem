@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Gestion du recensement</title><meta name="robots" content="noindex"><link rel="icon" href="data:,">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;600;700&family=Noto+Sans+Arabic:wght@400;700&display=swap">
+<link rel="stylesheet" href="style.css"></head>
+<body data-mode="gestion">
+<form id="login" class="w" hidden><h1>Gestion du recensement</h1><p class="note">Réservé à Brahim Mamadou Ly. Utilisez votre compte BM.LySVT.</p>
+<label class="f">Adresse e-mail<input id="lM" type="email" autocomplete="username" required></label>
+<label class="f">Mot de passe<input id="lP" type="password" autocomplete="current-password" required></label>
+<p id="lE" role="alert" class="no"></p><button class="p" id="lB">Se connecter</button></form>
+<div id="app" hidden><header><div class="w"><div class="t"><h1>Recensement état civil</h1><span style="display:flex;gap:8px"><button id="bSet">Réglages</button><button id="bOut">Quitter</button></span></div>
+<div id="nums"></div>
+<nav role="tablist"><button role="tab" data-tab="enfant" aria-selected="true">Enfants</button><button role="tab" data-tab="personne" aria-selected="false">Personnes</button></nav></div></header><main class="w"><p id="msg" role="status" hidden></p>
+<div id="bar"><div class="two"><button class="g" id="bAdd">Ajouter un enfant</button><button id="bPdf">Télécharger en PDF</button></div>
+<input id="q" type="search" placeholder="Rechercher un nom, un village, un NNI" aria-label="Rechercher">
+<select id="fS" aria-label="Filtrer par situation"></select></div>
+<ul id="list"><li class="empty">Chargement des fiches…</li></ul></main></div>
+<dialog id="dF" aria-labelledby="fT"><div class="top"><h2 id="fT"></h2><button id="fX">Fermer</button></div><div class="in" id="fB"></div>
+<div class="bot"><p id="fErr" role="alert" hidden></p><button class="p" id="fOk">Enregistrer</button></div></dialog><dialog id="dP" aria-labelledby="pT"><div class="top"><h2 id="pT">Télécharger en PDF</h2><button data-x>Fermer</button></div><div class="in">
+<label class="f">Village ou localité<select id="pV"></select></label>
+<div class="ck"><label><input type="checkbox" id="pI" checked> Joindre les photos des papiers dans les dossiers</label></div>
+<button class="p" data-pdf="le">Liste des enfants</button><button class="p" data-pdf="lp">Liste des personnes</button>
+<button class="g" data-pdf="all">Tout : listes et dossiers complets</button><p id="pS" role="status" class="note"></p></div></dialog>
+
+<dialog id="dS" aria-labelledby="sT"><div class="top"><h2 id="sT">Réglages</h2><button data-x>Fermer</button></div><div class="in">
+<p class="note">Ces informations figurent en haut de chaque PDF.</p>
+<label class="f">Responsable du recensement<input id="s_nom"></label><label class="f">Téléphone<input id="s_tel" type="tel"></label><label class="f">Année<input id="s_annee"></label><label class="f">Lieu du recensement<input id="s_lieu" placeholder="Village, commune, wilaya"></label>
+<div class="ph" id="sLogo"></div><label class="pick s">Choisir le logo<input type="file" id="s_logo" accept="image/*"></label>
+<p id="sE" class="note" role="status"></p><button class="p" id="sOk">Enregistrer les réglages</button></div></dialog>
+
+
+<script src="app.js"></script></body></html>

@@ -1,0 +1,294 @@
+/* Recensement état civil : code commun au formulaire public et à la gestion */
+{
+const $=i=>document.getElementById(i),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const LIENS=['Père','Mère','Oncle','Tante','Grand-père','Grand-mère','Frère','Sœur','Tuteur','Autre proche'];
+const PIECES=["Carte nationale d'identité",'Passeport','Extrait de naissance','Certificat de nationalité','Carte de séjour','Acte de mariage','Jugement','Autre'];
+const MANQ=['Acte de naissance','Numéro national (NNI)',"Carte d'identité",'Certificat de nationalité','Passeport'];
+const SIT={enfant:['Sans papiers','Dossier déposé','Papiers obtenus'],personne:['Sans papiers','Dossier en cours','A ses papiers']};
+const ADR=[['village','Village ou localité'],['commune','Commune'],['moughataa','Moughataa'],['wilaya','Wilaya']];
+const ID=[['prenom','Prénom'],['nom','Nom de famille'],['nomAr','Nom en arabe (facultatif)'],['sexe','Sexe',['','Garçon / Homme','Fille / Femme']],['naissance','Date de naissance','date'],['annee','Ou année approximative','num'],['lieuN','Lieu de naissance']];
+const F={
+ enfant:[['Identité de l’enfant',[...ID,['pere','Nom complet du père'],['mere','Nom complet de la mère'],['ecole','École et classe'],['tel','Téléphone du responsable','tel']]],['Adresse',ADR]],
+ personne:[['Identité',[['role','Rôle dans la famille',['Père de famille','Mère de famille','Grand-parent','Oncle ou tante','Jeune adulte','Autre']],...ID,['pere','Nom complet du père'],['mere','Nom complet de la mère'],['matri','Situation matrimoniale',['','Célibataire','Marié(e)','Divorcé(e)','Veuf ou veuve']],['conjoint','Nom du conjoint'],['nbEnf','Nombre d’enfants','num'],['metier','Profession'],['tel','Téléphone','tel']]],
+ ['Pièce d’identité',[['piece','Type de pièce',['',...PIECES]],['numero','Numéro de la pièce'],['nni','Numéro national (NNI)','num'],['expire','Date d’expiration','date']]],['Adresse',ADR]]};
+const PF=[['lien','Lien avec l’enfant',LIENS],['nom','Nom complet'],['piece','Type de pièce',['',...PIECES]],['numero','Numéro de la pièce'],['nni','Numéro national (NNI)','num'],['tel','Téléphone','tel']];
+const DEF={nom:'Brahim Mamadou Ly',tel:'41970894',annee:'2026/2027',lieu:'',logo:''};
+let db,assets,dl,sample,rows=[],loaded=false,tab='enfant',set={...DEF},dr=null,dirty=false,busy=false,forceDup=false,logoNew=null,autoK=new Set,nm='',confirmX=false;
+const full=r=>[r.prenom,r.nom].filter(Boolean).join(' ')||'Sans nom';
+const dfr=d=>/^\d{4}-\d\d-\d\d$/.test(d||'')?d.split('-').reverse().join('/'):d||'';
+const born=r=>dfr(r.naissance)||(r.annee?'vers '+r.annee:'');
+const age=r=>{const n=new Date,m=/^(\d{4})-(\d\d)-(\d\d)/.exec(r.naissance||'');let a=m?n.getFullYear()-m[1]-((n.getMonth()+1)*100+n.getDate()<+m[2]*100+ +m[3]?1:0):r.annee?n.getFullYear()-r.annee:NaN;return a>=0&&a<130?a+(a>1?' ans':' an'):''};
+const norm=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+const say=t=>{$('msg').textContent=t||'';$('msg').hidden=!t};
+const PUB=document.body.dataset.mode==='public';let sent=null;const media=id=>assets?.url?assets.url(id):Promise.resolve('');
+const ERR={quota_exceeded:'L’espace est plein : supprimez des photos ou des fiches.',refus:'Accès refusé. Reconnectez-vous puis réessayez.',plein:'Trop de fiches ont été envoyées aujourd’hui. Réessayez demain.'};
+const errT=e=>ERR[e?.code]||'Échec de l’opération. Vérifiez internet puis réessayez.';
+
+/* Liste */
+function draw(){
+ const E=rows.filter(r=>r.type==='enfant'),P=rows.filter(r=>r.type==='personne');
+ $('nums').innerHTML=[[E.length,'enfants recensés'],[E.filter(r=>r.situation==='Sans papiers').length,'enfants sans papiers'],[P.length,'personnes recensées']].map(([n,t])=>`<div><b>${loaded?n:'–'}</b><span>${t}</span></div>`).join('');
+ document.querySelectorAll('[data-tab]').forEach(b=>b.setAttribute('aria-selected',b.dataset.tab===tab));
+ $('bAdd').textContent=tab==='enfant'?'Ajouter un enfant':'Ajouter une personne';
+ if(!loaded)return;
+ const q=norm($('q').value).split(/\s+/).filter(Boolean),s=$('fS').value,all=tab==='enfant'?E:P;
+ const L=all.filter(r=>(!s||r.situation===s)&&q.every(w=>norm([r.prenom,r.nom,r.nomAr,r.village,r.nni,r.numero,r.pere,r.mere,r.tel,...(r.proches||[]).flatMap(p=>[p.nom,p.nni])].join(' ')).includes(w))).sort((a,b)=>full(a).localeCompare(full(b),'fr'));
+ $('list').innerHTML=L.map(r=>`<li><button data-id="${esc(r.id)}"><span><b>${esc(full(r))}</b><small>${esc([r.type==='personne'?r.role:'',age(r),r.village].filter(Boolean).join(', ')||'Fiche à compléter')}</small>${r.type==='enfant'?`<small>${(r.proches||[]).length?'Justificatifs : '+esc(r.proches.map(p=>p.lien).join(', ')):'Aucun justificatif'}</small>`:''}</span><span class="tag ${['no','mid','ok'][SIT[r.type].indexOf(r.situation)]||'no'}">${esc(r.situation)}</span></button></li>`).join('')
+ ||`<li class="empty"><b>${all.length?'Aucune fiche trouvée':'Aucune fiche pour le moment'}</b>${all.length?'Changez la recherche ou le filtre.':'Touchez le bouton jaune pour commencer.'}</li>`;
+}
+function filt(){$('fS').innerHTML='<option value="">Toutes les situations</option>'+SIT[tab].map(s=>`<option>${s}</option>`).join('')}
+
+/* Formulaire */
+const inp=(pre,[k,l,t],o)=>{const v=o[k]??'',id=pre+k,a=`id="${id}" data-k="${k}" class="${autoK.has(id)?'auto':''}"`;
+ return `<label class="f">${esc(l)}${Array.isArray(t)?`<select ${a}>${(t.includes(v)?t:[v,...t]).map(x=>`<option value="${esc(x)}"${x===v?' selected':''}>${esc(x||'Non précisé')}</option>`).join('')}</select>`:`<input ${a} value="${esc(v)}" ${t==='date'?'type="date"':t==='num'?'inputmode="numeric"':t==='tel'?'type="tel"':k==='nomAr'?'dir="rtl"':''} autocomplete="off">`}</label>`};
+const phs=(L,i)=>L.length?`<div class="ph">${L.map((s,j)=>`<figure><img ${s.url?`src="${esc(s.url)}"`:`data-sid="${esc(s.id)}"`} alt="Pièce ${j+1}"><button class="d" data-del="${i},${j}">Retirer</button></figure>`).join('')}</div>`:'';
+const st=i=>`<p class="st" id="st${i}" role="status" hidden></p>`;
+function form(){
+ const e=dr.type==='enfant',ad=rows.filter(r=>r.type==='personne'&&r.id!==dr.id);
+ $('fT').textContent=dr.isNew?(e?'Nouvel enfant':'Nouvelle personne'):full(dr);
+ $('fB').innerHTML=`<div class="imp"><h3 style="margin:0">Remplir avec une pièce</h3><p>${e?'Photo de la pièce de l’enfant : extrait de naissance, jugement, carnet, carte ou passeport.':'Photo de la carte d’identité, du passeport ou de l’extrait de naissance.'} Vous pouvez choisir le recto et le verso ensemble.</p><label class="pick">Importer et remplir<input type="file" id="imp" data-imp="-1" accept="image/*" multiple></label>${st(-1)}<p class="note">La lecture se fait dans votre téléphone et peut se tromper. Vérifiez toujours les champs en jaune.</p>${phs(dr.scans,-1)}</div>
+ <fieldset><legend>Situation</legend><label class="f">État des papiers<select id="m_situation" class="${autoK.has('m_situation')?'auto':''}" data-k="situation">${SIT[dr.type].map(s=>`<option${s===dr.situation?' selected':''}>${s}</option>`).join('')}</select></label>
+ <div><p class="f" style="font-size:14px;font-weight:600">Papiers qui manquent</p><div class="ck">${MANQ.map((m,i)=>`<label><input type="checkbox" id="mq${i}" data-mq="${i}"${dr.manque.includes(m)?' checked':''}> ${esc(m)}</label>`).join('')}</div></div></fieldset>
+ ${F[dr.type].map(([t,L])=>`<fieldset><legend>${t}</legend><div class="gr">${L.map(f=>inp('m_',f,dr)).join('')}</div></fieldset>`).join('')}
+ ${e?`<fieldset><legend>Justificatifs des proches</legend><p class="note">Ajoutez les papiers du père, de la mère, d’un oncle ou de tout autre proche.</p>${dr.proches.map((p,i)=>`<div class="pr" data-p="${i}"><label class="pick s">Importer sa pièce et remplir<input type="file" id="imp${i}" data-imp="${i}" accept="image/*" multiple></label>${st(i)}${phs(p.scans,i)}<div class="gr">${PF.map(f=>inp('p'+i+'_',f,p)).join('')}</div><button class="d" data-rmp="${i}">Retirer ce proche</button></div>`).join('')}<div class="two"><button data-addp="Père">Ajouter le père</button><button data-addp="Mère">Ajouter la mère</button><button data-addp="Oncle">Ajouter un oncle</button><button data-addp="Autre proche">Autre proche</button></div>${ad.length?`<label class="f">Ou reprendre une personne déjà recensée<select id="reuse"><option value="">Choisir une personne</option>${ad.sort((a,b)=>full(a).localeCompare(full(b))).map(a=>`<option value="${esc(a.id)}">${esc(full(a)+(a.role?' ('+a.role+')':''))}</option>`).join('')}</select></label>`:''}</fieldset>`:''}
+ <label class="f">Observations<textarea id="m_obs" data-k="obs" rows="3">${esc(dr.obs)}</textarea></label>
+ ${PUB||dr.declarant?`<fieldset><legend>${PUB?'Vous qui remplissez cette fiche':'Fiche remplie par'}</legend><div class="gr">${inp('m_',['declarant','Votre nom complet'],dr)}${inp('m_',['declTel','Votre téléphone','tel'],dr)}</div>${PUB?`<div class="ck"><label><input type="checkbox" id="acc"${dr.acc?' checked':''}> J’ai l’accord de la famille ou de la personne pour envoyer ces informations et ces photos.</label></div>`:''}</fieldset>`:''}
+ ${dr.isNew?'':`<div class="two"><button id="fP">Fiche en PDF</button><button class="d" id="fD">Supprimer la fiche</button></div>`}`;
+ $('fOk').disabled=busy||!db;
+ $('fB').querySelectorAll('[data-sid]').forEach(i=>media(i.dataset.sid).then(u=>{if(u)i.src=u}).catch(()=>{}));
+}
+const blank=t=>({type:t,isNew:true,id:'',situation:'Sans papiers',manque:[],scans:[],proches:[],obs:'',...(t==='personne'?{role:'Père de famille'}:{})});
+const clone=r=>{const c=JSON.parse(JSON.stringify(r));c.scans||=[];c.manque||=[];c.proches||=[];c.proches.forEach(p=>p.scans||=[]);c.obs||='';return c};
+function open(r){dr=r;dirty=false;busy=false;forceDup=confirmX=false;autoK=new Set;ferr();form();$('fOk').textContent=PUB?'Envoyer la fiche':'Enregistrer';$('fX').textContent='Fermer';if(!$('dF').open)$('dF').showModal();$('dF').scrollTop=0}
+const ferr=t=>{$('fErr').textContent=t||'';$('fErr').hidden=!t};
+const ids=r=>[...(r.scans||[]),...(r.proches||[]).flatMap(p=>p.scans||[])].map(s=>s.id).filter(Boolean);
+function tryClose(){if(busy&&dr?.saving)return;if(dirty&&!confirmX){confirmX=true;ferr(PUB?'La fiche n’est pas encore envoyée.':'Les changements ne sont pas enregistrés.');$('fX').textContent=PUB?'Fermer sans envoyer':'Fermer sans enregistrer';return}$('dF').close();dr=null}
+const touch=()=>{dirty=true;if(confirmX){confirmX=false;$('fX').textContent='Fermer';ferr()}};
+
+$('fB').addEventListener('input',e=>{const t=e.target,k=t.dataset.k;if(k){const b=t.closest('[data-p]'),o=b?dr.proches[b.dataset.p]:dr;o[k]=t.value;t.classList.remove('auto');autoK.delete(t.id);touch();if(forceDup){forceDup=false;$('fOk').textContent='Enregistrer';ferr()}}
+ else if(t.id==='acc'){dr.acc=t.checked;touch()}else if(t.dataset.mq!=null){const m=MANQ[t.dataset.mq];dr.manque=t.checked?[...dr.manque,m]:dr.manque.filter(x=>x!==m);touch()}});
+$('fB').addEventListener('change',e=>{const t=e.target;
+ if(t.dataset.imp!=null){const f=[...t.files];t.value='';if(f.length)importer(f,+t.dataset.imp)}
+ if(t.id==='reuse'&&t.value){const a=rows.find(r=>r.id===t.value);dr.proches.push({lien:{'Père de famille':'Père','Mère de famille':'Mère'}[a.role]||'Autre proche',nom:full(a),piece:a.piece||'',numero:a.numero||'',nni:a.nni||'',tel:a.tel||'',scans:(a.scans||[]).map(s=>({id:s.id}))});const p=dr.proches.at(-1);if(p.lien==='Père'&&!dr.pere)dr.pere=p.nom;if(p.lien==='Mère'&&!dr.mere)dr.mere=p.nom;touch();form()}});
+$('fB').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+ if(d.addp){dr.proches.push({lien:d.addp,nom:d.addp==='Père'?dr.pere||'':d.addp==='Mère'?dr.mere||'':'',scans:[]});touch();form();document.querySelector(`[data-p="${dr.proches.length-1}"]`).scrollIntoView({block:'start'})}
+ else if(d.rmp){if(b.dataset.c){dr.proches.splice(+d.rmp,1);autoK=new Set([...autoK].filter(x=>x[0]==='m'));touch();form()}else{b.dataset.c=1;b.textContent='Confirmer le retrait'}}
+ else if(d.del){const[i,j]=d.del.split(',').map(Number);(i<0?dr:dr.proches[i]).scans.splice(j,1);touch();form()}
+ else if(b.id==='fD'){if(b.dataset.c)remove();else{b.dataset.c=1;b.textContent='Confirmer la suppression définitive'}}
+ else if(b.id==='fP')onePdf(b)});
+$('fX').onclick=tryClose;$('dF').addEventListener('cancel',e=>{e.preventDefault();tryClose()});
+
+/* Import et lecture d'une pièce */
+async function shrink(f,max=1500){const b=await createImageBitmap(f),k=Math.min(1,max/Math.max(b.width,b.height)),c=document.createElement('canvas');c.width=Math.round(b.width*k);c.height=Math.round(b.height*k);const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(b,0,0,c.width,c.height);return new Promise((r,j)=>c.toBlob(v=>v?r(v):j(),'image/jpeg',.75))}
+async function importer(files,i){
+ const me=dr,o=i<0?dr:dr.proches[i],stat=t=>{const el=$('st'+i);if(el&&dr===me){el.textContent=t;el.hidden=!t}};
+ if(busy)return stat('Une lecture est déjà en cours.');
+ let bl;stat('Préparation de la photo…');
+ try{bl=await Promise.all(files.slice(0,4).map(f=>shrink(f)))}catch{return stat('Cette image ne s’ouvre pas. Choisissez une photo JPG ou PNG.')}
+ if(dr!==me)return;
+ bl.forEach(b=>o.scans.push({blob:b,url:URL.createObjectURL(b)}));touch();form();
+ const lim=sample&&await sample.limits().catch(()=>null);
+ if(!lim?.images)return stat('Photo ajoutée. La lecture automatique n’est pas disponible ici : remplissez les champs à la main.');
+ busy=true;$('fOk').disabled=true;stat('Lecture de la pièce en cours…');
+ let r,er;try{r=await sample.json({stat,images:bl.slice(0,lim.images.maxCount)})}catch(e){er=e}
+ busy=false;if(dr!==me)return;$('fOk').disabled=!db;
+ if(er||!r||typeof r!=='object')return stat(er?.code==='charge'?'Photo ajoutée. Le lecteur n’a pas pu se charger : vérifiez internet ou remplissez à la main.':'Photo ajoutée, mais la lecture a échoué. Remplissez les champs à la main.');
+ i=i<0?i:dr.proches.indexOf(o);if(i<0&&o!==dr)return;
+ const v={};for(const k in r)if(typeof r[k]==='string'||typeof r[k]==='number')v[k]=String(r[k]).trim().slice(0,200);
+ for(const k of['naissance','expire'])if(!/^\d{4}-\d\d-\d\d$/.test(v[k]||''))v[k]='';
+ if(!/^\d{4}$/.test(v.annee||''))v.annee='';if(v.naissance)v.annee='';if(!PIECES.includes(v.piece))v.piece='';
+ v.sexe=/^m/i.test(v.sexe||'')?'Garçon / Homme':/^f/i.test(v.sexe||'')?'Fille / Femme':'';
+ let n=0,diff=[];const put=(ob,k,x,pre,l)=>{if(!x)return;if(!ob[k]){ob[k]=x;autoK.add(pre+k);n++}else if(norm(ob[k])!==norm(x))diff.push(`${l} (« ${x} » sur la pièce)`)};
+ if(i<0){F[dr.type].flatMap(g=>g[1]).forEach(([k,l])=>put(dr,k,v[k],'m_',l));if(dr.type==='personne'&&dr.isNew&&PIECES.slice(0,2).includes(v.piece)&&dr.situation==='Sans papiers'){dr.situation='A ses papiers';autoK.add('m_situation')}}
+ else{const nom=full(v)==='Sans nom'?'':full(v);PF.forEach(([k,l])=>{if(k!=='lien')put(o,k,k==='nom'?nom:v[k],'p'+i+'_',l)});
+  if(o.lien==='Père')put(dr,'pere',nom,'m_','Père de l’enfant');if(o.lien==='Mère')put(dr,'mere',nom,'m_','Mère de l’enfant')}
+ form();stat((n?`${n} champ${n>1?'s':''} rempli${n>1?'s':''}. Vérifiez les champs en jaune.`:diff.length?'':'Photo ajoutée, mais rien n’a pu être lu. Remplissez à la main, ou essayez une photo plus nette, à l’endroit et bien à plat.')+(diff.length?` Déjà saisi et différent, non modifié : ${diff.join(', ')}.`:''));
+}
+
+/* Enregistrer et supprimer */
+const uid=()=>crypto.randomUUID();
+function pack(d){const c={...d},cl=L=>L.filter(s=>s.id).map(s=>({id:s.id}));for(const k of['isNew','id','saving','sentOk','acc'])delete c[k];c.scans=cl(d.scans);c.proches=d.proches.map(p=>({...p,scans:cl(p.scans)}));return JSON.parse(JSON.stringify(c))}
+$('fOk').onclick=async()=>{
+ if(!db||busy)return;ferr();
+ if(!dr.prenom?.trim()&&!dr.nom?.trim())return ferr('Écrivez au moins le prénom ou le nom.');
+ if(PUB)return envoyer();
+ const same=rows.find(r=>r.id!==dr.id&&r.type===dr.type&&((dr.nni&&r.nni===dr.nni)||(norm(full(r)).trim()===norm(full(dr)).trim()&&(r.naissance||r.annee||'')===(dr.naissance||dr.annee||'')&&norm(r.mere)===norm(dr.mere))));
+ if(same&&!forceDup){forceDup=true;$('fOk').textContent='Enregistrer quand même';return ferr(`Une fiche semble déjà exister : ${full(same)}${born(same)?', né(e) '+born(same):''}.`)}
+ busy=dr.saving=true;$('fOk').disabled=true;$('fOk').textContent='Enregistrement…';$('fB').inert=true;
+ let lost=0;
+ try{
+  for(const o of[dr,...dr.proches])for(const s of o.scans)if(!s.id&&s.blob){if(!assets){lost++;continue}s.id=(await assets.upload(s.blob)).id}
+  const old=rows.find(r=>r.id===dr.id),c=pack(dr);c.maj=new Date().toISOString();c.cree=dr.cree||c.maj;
+  dr.id||=uid();
+  await db.save(dr.id,c);
+  const id=dr.id,name=full(dr);if(old)drop(ids(old).filter(x=>!ids(c).includes(x)),id);
+  $('dF').close();dr=null;dirty=false;say(`Fiche de ${name} enregistrée.`+(lost?' Les photos n’ont pas pu être gardées : seul un éditeur peut en ajouter.':''));
+ }catch(e){ferr(errT(e))}
+ busy=false;$('fB').inert=false;if(dr){dr.saving=false;$('fOk').disabled=false;$('fOk').textContent='Enregistrer'}
+};
+async function drop(L,except){for(const x of new Set(L))if(assets&&!rows.some(r=>r.id!==except&&ids(r).includes(x)))await assets.delete(x).catch(()=>{})}
+async function remove(){const r=rows.find(x=>x.id===dr.id);if(!db||busy||!r)return;busy=true;try{await db.remove(r.id);$('dF').close();dr=null;say(`Fiche de ${full(r)} supprimée.`);drop(ids(r),r.id)}catch(e){ferr(errT(e))}busy=false}
+
+/* Envoi public : la fiche d'abord, puis les photos */
+async function envoyer(){
+ if(!dr.declarant?.trim()||!dr.declTel?.trim())return ferr('Écrivez votre nom et votre téléphone, en bas de la fiche.');
+ if(!dr.acc)return ferr('Cochez la case d’accord, en bas de la fiche.');
+ const all=[dr,...dr.proches].flatMap(o=>o.scans);if(all.length>12)return ferr('12 photos au maximum par fiche. Retirez-en '+(all.length-12)+'.');
+ busy=dr.saving=true;$('fOk').disabled=true;$('fB').inert=true;$('fOk').textContent='Envoi en cours…';
+ try{
+  if(!dr.sentOk){dr.id||=uid();all.forEach((s,n)=>s.id=`${dr.id}/${n}.jpg`);const c=pack(dr);c.cree=c.maj=new Date().toISOString();await db.insert(dr.id,c);dr.sentOk=true}
+  let n=0;for(const s of all)if(!s.up){$('fOk').textContent=`Envoi des photos ${++n} sur ${all.length}…`;await assets.upload(s.blob,s.id);s.up=true}
+  sent=dr;$('dF').close();dr=null;dirty=false;$('sentN').textContent=full(sent);$('sent').hidden=false;$('sent').scrollIntoView({block:'center'});
+ }catch(e){ferr(dr.sentOk?'La fiche est envoyée, mais il reste des photos à envoyer. Vérifiez internet et touchez encore le bouton.':errT(e))}
+ busy=false;if(dr){dr.saving=false;$('fOk').disabled=false;$('fOk').textContent=dr.sentOk?'Envoyer les photos restantes':'Envoyer la fiche';if(!dr.sentOk)$('fB').inert=false}else $('fB').inert=false;
+}
+/* PDF : pages dessinées en images, pour garder l'arabe et les lettres du pulaar */
+const W=1240,H=1754,M=80,FT='"Noto Sans","Noto Sans Arabic",sans-serif';
+const loadImg=u=>new Promise(r=>{const i=new Image;i.onload=()=>{try{const c=document.createElement('canvas');c.width=c.height=1;const x=c.getContext('2d');x.drawImage(i,0,0,1,1);x.getImageData(0,0,1,1);r(i)}catch{r(null)}};i.onerror=()=>r(null);i.src=u});
+async function mkPdf(title){
+ await Promise.all([document.fonts.load('400 20px "Noto Sans"'),document.fonts.load('700 20px "Noto Sans"'),document.fonts.load('400 20px "Noto Sans Arabic"','ب')]).catch(()=>{});
+ const logo=set.logo?await loadImg(await media(set.logo).catch(()=>'')):null,pages=[];let c,x,y=0;
+ const D={get y(){return y},set y(v){y=v},
+  font(s,b){x.font=`${b?700:400} ${s}px ${FT}`},
+  wrap(t,w){const out=[];for(const para of String(t??'').split('\n')){let l='';for(let wd of para.split(/\s+/)){while(x.measureText(wd).width>w&&wd.length>1){let n=wd.length;while(n>1&&x.measureText(wd.slice(0,n)).width>w)n--;if(l){out.push(l);l=''}out.push(wd.slice(0,n));wd=wd.slice(n)}const t2=l?l+' '+wd:wd;if(x.measureText(t2).width>w&&l){out.push(l);l=wd}else l=t2}out.push(l)}return out},
+  async flush(){if(!c)return;const b=await new Promise(r=>c.toBlob(r,'image/jpeg',.88));pages.push(new Uint8Array(await b.arrayBuffer()));c=null},
+  async page(){await D.flush();c=document.createElement('canvas');c.width=W;c.height=H;x=c.getContext('2d');x.textBaseline='top';x.fillStyle='#fff';x.fillRect(0,0,W,H);
+   x.fillStyle='#00573d';x.fillRect(0,0,W,150);x.fillStyle='#ffcf33';x.fillRect(0,150,W,7);let l=M;
+   if(logo){const k=118/Math.max(logo.naturalWidth,logo.naturalHeight),w=logo.naturalWidth*k,h=logo.naturalHeight*k;x.save();x.beginPath();x.arc(M+59,75,59,0,7);x.fillStyle='#fff';x.fill();x.clip();x.drawImage(logo,M+59-w/2,75-h/2,w,h);x.restore();l+=140}
+   x.fillStyle='#fff';D.font(34,1);x.fillText(title,l,32,W-l-M);D.font(21);x.fillText([set.nom,set.tel&&'Tél. '+set.tel,set.annee&&'Année '+set.annee,set.lieu].filter(Boolean).join('   |   '),l,88,W-l-M);
+   x.fillStyle='#4d6157';D.font(18);x.fillText('Établi le '+new Date().toLocaleDateString('fr-FR'),M,H-52);x.textAlign='right';x.fillText('Page '+(pages.length+1),W-M,H-52);x.textAlign='left';x.fillStyle='#10231b';y=195},
+  async need(h){if(y+h>H-80)await D.page()},
+  async h(t,s=28){await D.need(s*2+50);D.font(s,1);x.fillStyle='#00573d';for(const l of D.wrap(t,W-2*M)){x.fillText(l,M,y);y+=s*1.35}y+=8;x.fillStyle='#10231b'},
+  async kv(L){const w=(W-2*M-40)/2;L=L.filter(a=>a[1]);for(let i=0;i<L.length;i+=2){D.font(23,1);const p=L.slice(i,i+2).map(([k,v])=>[k,D.wrap(v,w)]),h=30+Math.max(...p.map(a=>a[1].length))*31+12;await D.need(h);p.forEach(([k,v],j)=>{const l=M+j*(w+40);x.fillStyle='#4d6157';D.font(18);x.fillText(k,l,y);x.fillStyle='#10231b';D.font(23,1);v.forEach((s,n)=>x.fillText(s,l,y+26+n*31))});y+=h}},
+  async table(cols,data){const T=cols.reduce((a,b)=>a+b[1],0),ws=cols.map(a=>a[1]/T*(W-2*M));
+   const head=()=>{x.fillStyle='#e3eee8';x.fillRect(M,y,W-2*M,42);x.fillStyle='#10231b';D.font(19,1);let l=M;cols.forEach((a,i)=>{x.fillText(a[0],l+8,y+8,ws[i]-12);l+=ws[i]});y+=42};
+   await D.need(120);head();for(const r of data){D.font(19);const cs=r.map((v,i)=>D.wrap(v,ws[i]-16)),h=Math.max(...cs.map(a=>a.length))*26+16;if(y+h>H-80){await D.page();head()}D.font(19);let l=M;cs.forEach((a,i)=>{a.forEach((s,n)=>x.fillText(s,l+8,y+8+n*26));l+=ws[i]});y+=h;x.fillStyle='#b9c8bf';x.fillRect(M,y-1,W-2*M,1);x.fillStyle='#10231b'}y+=30},
+  async img(s,cap){const i=await loadImg(s.url||await media(s.id).catch(()=>''));D.font(20);if(!i){await D.need(40);x.fillText(cap+' : photo non disponible',M,y);y+=40;return}const k=Math.min((W-2*M)/i.naturalWidth,680/i.naturalHeight),w=i.naturalWidth*k,h=i.naturalHeight*k;await D.need(h+62);D.font(20,1);x.fillText(cap,M,y,W-2*M);x.drawImage(i,M,y+32,w,h);y+=h+62},
+  async done(){await D.flush();const en=new TextEncoder,parts=[],off=[];let pos=0;const add=p=>{const b=typeof p==='string'?en.encode(p):p;parts.push(b);pos+=b.length},ob=(n,...p)=>{off[n]=pos;add(n+' 0 obj\n');p.forEach(add);add('\nendobj\n')};
+   add('%PDF-1.4\n');const N=pages.length;ob(1,'<</Type/Catalog/Pages 2 0 R>>');ob(2,`<</Type/Pages/Count ${N}/Kids[${pages.map((_,i)=>3+i*3+' 0 R').join(' ')}]>>`);
+   pages.forEach((p,i)=>{const n=3+i*3,s='q 595.28 0 0 841.89 0 0 cm /I Do Q';ob(n,`<</Type/Page/Parent 2 0 R/MediaBox[0 0 595.28 841.89]/Resources<</XObject<</I ${n+2} 0 R>>>>/Contents ${n+1} 0 R>>`);ob(n+1,`<</Length ${s.length}>>stream\n${s}\nendstream`);ob(n+2,`<</Type/XObject/Subtype/Image/Width ${W}/Height ${H}/ColorSpace/DeviceRGB/BitsPerComponent 8/Filter/DCTDecode/Length ${p.length}>>stream\n`,p,'\nendstream')});
+   const at=pos,n=3+N*3;add(`xref\n0 ${n}\n0000000000 65535 f \n`+off.slice(1).map(o=>String(o).padStart(10,'0')+' 00000 n \n').join('')+`trailer<</Size ${n}/Root 1 0 R>>\nstartxref\n${at}\n%%EOF`);return new Blob(parts,{type:'application/pdf'})}};
+ await D.page();return D}
+async function fiche(D,r,im){
+ await D.h(full(r),36);await D.kv([['Situation',r.situation],['Papiers qui manquent',(r.manque||[]).join(', ')]]);
+ for(const[t,L]of F[r.type]){const v=L.map(([k,l])=>[k==='annee'?'Année de naissance approximative':l.replace(' (facultatif)',''),k==='sexe'?({G:'Masculin',F:'Féminin'})[r.sexe?.[0]]:/^(naissance|expire)$/.test(k)?dfr(r[k])+(k==='naissance'&&r[k]?` (${age(r)})`:''):r[k]]);if(v.some(a=>a[1])){D.y+=8;await D.h(t.replace('’',"'"));await D.kv(v)}}
+ if(r.type==='enfant'){D.y+=8;await D.h('Justificatifs des proches');if(r.proches?.length)await D.table([['Lien',15],['Nom complet',28],['Pièce',24],['Numéro',18],['NNI',18],['Téléphone',15]],r.proches.map(p=>[p.lien,p.nom,p.piece,p.numero,p.nni,p.tel]));else await D.kv([['Proches','Aucun justificatif enregistré']])}
+ if(r.obs){D.y+=8;await D.h('Observations');await D.kv([['Note',r.obs]])}
+ if(r.declarant){D.y+=8;await D.h('Fiche remplie par');await D.kv([['Nom',r.declarant],['Téléphone',r.declTel]])}
+ if(im){for(const s of r.scans||[])await D.img(s,(r.type==='enfant'?"Pièce de l'enfant : ":'Pièce : ')+full(r));for(const p of r.proches||[])for(const s of p.scans||[])await D.img(s,`${p.lien} : ${p.nom||'nom non précisé'}${p.piece?', '+p.piece:''}`)}}
+async function liste(D,t,L){await D.h(`${t} (${L.length})`,32);if(!L.length)return D.kv([['Résultat','Aucune fiche']]);
+ if(L[0].type==='enfant')await D.table([['N°',6],['Nom complet',24],['Sexe',7],['Naissance',15],['Père',21],['Mère',21],['Village',15],['Situation',14]],L.map((r,i)=>[i+1,full(r),({G:'M',F:'F'})[r.sexe?.[0]],born(r),r.pere,r.mere,r.village,r.situation]));
+ else await D.table([['N°',6],['Nom complet',24],['Rôle',15],['Naissance',15],['NNI',17],['Téléphone',15],['Village',15],['Situation',14]],L.map((r,i)=>[i+1,full(r),r.role,born(r),r.nni,r.tel,r.village,r.situation]))}
+const fn=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^\p{L}\d]+/gu,' ').trim().replace(/ /g,'_')+'.pdf';
+async function saveF(D,name){const b=await D.done();if(!dl)return 'Le téléchargement n’est pas disponible ici.';
+ try{await dl.save({filename:fn(name),data:b});return 'PDF prêt.'}catch(e){return e?.code==='declined'?'Téléchargement annulé.':e?.code==='host_unavailable'?'Ouvrez la page dans Chrome pour enregistrer le fichier.':'Le PDF n’a pas pu être enregistré. Réessayez.'}}
+async function onePdf(b){const r=dr;b.disabled=true;b.textContent='Préparation…';let t;try{const D=await mkPdf('Fiche de recensement');await fiche(D,r,true);t=await saveF(D,'Fiche '+full(r))}catch{t='Le PDF n’a pas pu être créé.'}b.disabled=false;b.textContent='Fiche en PDF';if(dr===r)ferr(t==='PDF prêt.'?'':t)}
+if(!PUB){$('bPdf').onclick=()=>{$('pV').innerHTML='<option value="">Tous les villages</option>'+[...new Set(rows.map(r=>(r.village||'').trim()).filter(Boolean))].sort().map(v=>`<option>${esc(v)}</option>`).join('');$('pS').textContent=loaded?'':'Les fiches ne sont pas encore chargées.';$('dP').showModal()};
+$('dP').addEventListener('click',async e=>{const k=e.target.dataset.pdf;if(!k||!loaded)return;const B=[...$('dP').querySelectorAll('[data-pdf]')];B.forEach(b=>b.disabled=true);
+ const v=$('pV').value,g=t=>rows.filter(r=>r.type===t&&(!v||(r.village||'').trim()===v)).sort((a,b)=>full(a).localeCompare(full(b),'fr')),E=g('enfant'),P=g('personne'),S=t=>$('pS').textContent=t;S('Préparation du PDF…');
+ try{const D=await mkPdf('Recensement état civil'+(v?', '+v:''));if(k!=='lp')await liste(D,'Enfants recensés',E);if(k==='all')D.y+=20;if(k!=='le')await liste(D,'Personnes recensées',P);
+  if(k==='all'){let n=0;for(const r of[...E,...P]){S(`Fiche ${++n} sur ${E.length+P.length}…`);await D.page();await fiche(D,r,$('pI').checked)}}
+  S(await saveF(D,({le:'Liste enfants',lp:'Liste personnes',all:'Recensement complet'})[k]+(v?' '+v:'')))}catch{S('Le PDF n’a pas pu être créé. Réessayez sans les photos.')}
+ B.forEach(b=>b.disabled=false)});
+
+}
+/* Réglages */
+const sl=async()=>{const u=logoNew?.url||(set.logo?await media(set.logo).catch(()=>''):'');$('sLogo').innerHTML=u?`<img src="${esc(u)}" alt="Logo" style="object-fit:contain">`:''};
+if(!PUB){$('bSet').onclick=()=>{logoNew=null;for(const k of['nom','tel','annee','lieu'])$('s_'+k).value=set[k]||'';$('sE').textContent='';sl();$('dS').showModal()};
+$('s_logo').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{const b=await shrink(f,500);logoNew={blob:b,url:URL.createObjectURL(b)};sl()}catch{$('sE').textContent='Cette image ne s’ouvre pas.'}};
+$('sOk').onclick=async()=>{if(!db)return $('sE').textContent='Base de données indisponible.';$('sOk').disabled=true;try{const n={...set},old=set.logo;for(const k of['nom','tel','annee','lieu'])n[k]=$('s_'+k).value.trim();if(logoNew&&assets)n.logo=(await assets.upload(logoNew.blob)).id;await db.setReglages(n);set=n;if(old&&old!==n.logo)assets?.delete(old).catch(()=>{});$('dS').close();say('Réglages enregistrés.')}catch(e){$('sE').textContent=errT(e)}$('sOk').disabled=false};
+
+}
+/* Démarrage */
+document.querySelectorAll('[data-x]').forEach(b=>b.onclick=()=>b.closest('dialog').close());
+if(!PUB){document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{tab=b.dataset.tab;filt();draw()});
+$('q').oninput=$('fS').onchange=draw;
+$('bAdd').onclick=()=>{say();const d=blank(tab),l=[...rows].sort((a,b)=>(b.cree||'').localeCompare(a.cree||''))[0];if(l)ADR.forEach(([k])=>d[k]=l[k]||'');open(d)};
+$('list').onclick=e=>{const b=e.target.closest('[data-id]');if(b){say();open(clone(rows.find(r=>r.id===b.dataset.id)))}};
+filt();draw();
+}
+/*BOOT*/
+const U='https://ioamdolgiwtfqircaxgk.supabase.co',K='sb_publishable_Q6ucwmpsAd13WWsSqD5Bzw_rfNHjq8h',SK='recensement_session';
+let ses=null;
+const store=v=>{ses=v;try{v?localStorage.setItem(SK,JSON.stringify(v)):localStorage.removeItem(SK)}catch{}};
+async function auth(kind,body){const r=await fetch(`${U}/auth/v1/token?grant_type=${kind}`,{method:'POST',headers:{apikey:K,'Content-Type':'application/json'},body:JSON.stringify(body)});
+ if(!r.ok)throw{code:r.status<500?'refus':'net'};const d=await r.json();store({at:d.access_token,rt:d.refresh_token,exp:Date.now()+(d.expires_in-60)*1000})}
+let ren=null;const token=async()=>{if(!ses)return K;if(Date.now()>ses.exp)await(ren||=auth('refresh_token',{refresh_token:ses.rt}).finally(()=>ren=null));return ses.at};
+async function api(path,o={}){const t=await token(),r=await fetch(U+path,{...o,headers:{apikey:K,Authorization:'Bearer '+t,...(typeof o.body==='string'?{'Content-Type':'application/json'}:{}),...o.headers}});
+ if(!r.ok){const m=await r.text();throw{code:/recensement_quota/.test(m)?'plein':r.status===401||r.status===403?'refus':'net',status:r.status,m}}return r}
+
+/* Une fiche reçue du public peut contenir n'importe quoi : on ne garde que des textes et des listes propres */
+const txt=v=>typeof v==='string'||typeof v==='number'?String(v).slice(0,2000):'';
+const scl=v=>(Array.isArray(v)?v:[]).filter(s=>s&&/^[0-9a-f-]{36}\/\d{1,2}\.jpg$/.test(s.id)).slice(0,20).map(s=>({id:s.id}));
+function clean(row){const d=row.data||{},r={};for(const k in d)if(!['scans','proches','manque'].includes(k))r[k]=txt(d[k]);
+ r.scans=scl(d.scans);r.manque=(Array.isArray(d.manque)?d.manque:[]).filter(m=>MANQ.includes(m));
+ r.proches=(Array.isArray(d.proches)?d.proches:[]).slice(0,20).filter(p=>p&&typeof p==='object').map(p=>({...Object.fromEntries(PF.map(([k])=>[k,txt(p[k])])),scans:scl(p.scans)}));
+ r.type=row.type;r.id=row.id;if(!SIT[r.type].includes(r.situation))r.situation='Sans papiers';r.cree=row.cree_le||r.cree;return r}
+
+const J=JSON.stringify,T='/rest/v1/recensement_fiches';
+db={
+ insert:(id,d)=>api(T,{method:'POST',headers:{Prefer:'return=minimal'},body:J({id,type:d.type,data:d})}).catch(e=>{if(e.status!==409)throw e}),
+ async save(id,d){const old=rows.some(r=>r.id===id);await(old?api(`${T}?id=eq.${id}`,{method:'PATCH',headers:{Prefer:'return=minimal'},body:J({data:d})}):this.insert(id,d));await charger()},
+ async remove(id){await api(`${T}?id=eq.${id}`,{method:'DELETE'});rows=rows.filter(r=>r.id!==id);draw()},
+ setReglages:d=>api('/rest/v1/recensement_reglages',{method:'POST',headers:{Prefer:'resolution=merge-duplicates,return=minimal'},body:J({id:'app',data:d})})};
+const cache=new Map,O='/storage/v1/object/';
+assets={
+ async upload(b,id=uid()+'/0.jpg'){for(let n=0;;n++)try{await api(O+'recensement/'+id,{method:'POST',headers:{'Content-Type':'image/jpeg'},body:b});return{id}}catch(e){if(/Duplicate|already exists/i.test(e.m||''))return{id};if(n>1||e.code==='refus')throw e;await new Promise(r=>setTimeout(r,1500))}},
+ delete:id=>api(O+'recensement',{method:'DELETE',body:J({prefixes:[id]})}),
+ url(id){if(!cache.has(id)){const p=api(O+'authenticated/recensement/'+id).then(r=>r.blob()).then(b=>URL.createObjectURL(b));p.catch(()=>cache.delete(id));cache.set(id,p)}return cache.get(id)}};
+dl={async save({filename,data}){const a=document.createElement('a');a.href=URL.createObjectURL(data);a.download=filename;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000)}};
+
+/* Lecture d'une pièce dans le navigateur, sans envoyer la photo ailleurs */
+const cap=s=>s.toLowerCase().replace(/(^|[\s'’-])(\p{L})/gu,(m,a,b)=>a+b.toUpperCase()).trim();
+const iso=(j,m,a)=>{j=+j;m=+m;a=+a;const d=new Date(a,m-1,j);return a>1900&&a<2100&&d.getMonth()===m-1&&d.getDate()===j?`${a}-${String(m).padStart(2,'0')}-${String(j).padStart(2,'0')}`:''};
+const cle=s=>[...s].reduce((t,c,i)=>t+(c==='<'?0:/\d/.test(c)?+c:c.charCodeAt(0)-55)*[7,3,1][i%3],0)%10;
+function lire(text){
+ const v={},L=text.split('\n').map(l=>l.replace(/[\u0600-\u06ff|]+/g,' ').replace(/\s+/g,' ').trim()).filter(Boolean);
+ // Bande lisible par machine (bas du passeport, dos de la carte)
+ const Z=L.map(l=>l.toUpperCase().replace(/\s/g,'').replace(/«/g,'<<')).filter(l=>l.length>=26&&/^[A-Z0-9<]+$/.test(l)&&l.includes('<'));
+ const dz=(s,fut)=>{const d=s.slice(0,6).replace(/O/g,'0');if(!/^\d{6}$/.test(d)||String(cle(d))!==s[6])return'';let a=2000+ +d.slice(0,2);if(!fut&&a>new Date().getFullYear())a-=100;return iso(d.slice(4),d.slice(2,4),a)};
+ for(const l of Z){let m;
+  if(m=l.match(/^P[A-Z<][A-Z]{3}([A-Z]+(?:<[A-Z]+)*)<<([A-Z]+(?:<[A-Z]+)*)/)){v.nom=cap(m[1].replace(/</g,' '));v.prenom=cap(m[2].replace(/</g,' '));v.piece='Passeport'}
+  else if(m=l.match(/^([A-Z]+(?:<[A-Z]+)*)<<([A-Z]+(?:<[A-Z]+)*)<*$/)){v.nom||=cap(m[1].replace(/</g,' '));v.prenom||=cap(m[2].replace(/</g,' '))}
+  if(m=l.match(/^([A-Z0-9<]{9})(\d)[A-Z]{3}(\d{7})([MF<])(\d{7})/)){const b=dz(m[3]);if(b){v.naissance=b;v.sexe=m[4];v.expire=dz(m[5],1);if(String(cle(m[1]))===m[2])v.numero=m[1].replace(/</g,'')}}
+  else if(m=l.match(/^([\dO]{7})([MF<])([\dO]{7})/)){const b=dz(m[1]);if(b){v.naissance=b;v.sexe=m[2];v.expire=dz(m[3],1)}}
+  if(m=l.match(/^[IAC][A-Z<][A-Z]{3}([A-Z0-9<]{9})(\d)/))if(String(cle(m[1]))===m[2])v.numero=m[1].replace(/</g,'')}
+ // Libellés imprimés
+ const lab=/^(pr[ée]noms?|noms?\b|date|lieu|sexe|n[ée]e?\b|nationalit|signature|profession|adresse|p[èe]re|m[èe]re|fils|fille|num[ée]ro|n[°ºo]|r[ée]publique|carte|passeport|extrait|minist|expir|valable|d[ée]livr)/i;
+ const val=re=>{for(let i=0;i<L.length;i++){const m=L[i].match(re);if(!m)continue;const ok=s=>s&&/[\p{L}\d]{2}/u.test(s)&&!lab.test(s);let a=L[i].slice(m.index+m[0].length).replace(/^[^\p{L}\d]+/u,'').replace(/\s*[\/(].*$/,'').trim();if(ok(a))return a;a=(L[i+1]||'').replace(/^[^\p{L}\d]+/u,'').trim();if(ok(a))return a}return''};
+ const nomv=re=>{const a=val(re).replace(/[^\p{L}\s'’-]/gu,' ').replace(/\s+/g,' ').trim();return a.length>1&&a.length<60?cap(a):''};
+ const dat=re=>{for(let i=0;i<L.length;i++)if(re.test(L[i])){const m=(L[i].slice(L[i].search(re))+' '+(L[i+1]||'')).match(/(\d{1,2})\s?[\/.\-]\s?(\d{1,2})\s?[\/.\-]\s?(\d{4})/);if(m){const d=iso(m[1],m[2],m[3]);if(d)return d}}return''};
+ v.prenom||=nomv(/^\W*pr[ée]noms?\b/i);v.nom||=nomv(/^\W*noms?(\s+de\s+famille)?\b(?!\s*(du|de la|et|complet))/i);
+ v.pere=nomv(/(nom\s+du\s+p[èe]re|^\W*p[èe]re|\bfils de|\bfille de)\b/i);v.mere=nomv(/(nom\s+de\s+la\s+m[èe]re|^\W*m[èe]re|\bet de)\b/i);
+ v.lieuN=nomv(/lieu\s+(de|et date de)\s+naissance/i);v.naissance||=dat(/date\s+(de|et lieu de)\s+naissance|\bn[ée]\(?e?\)?\s+le/i);v.expire||=dat(/expir|valable\s+jusqu/i);
+ if(!v.naissance){const m=L.join('\n').match(/n[ée]\(?e?\)?\s+(?:vers|en)\s+(\d{4})/i);if(m)v.annee=m[1]}
+ if(!/^[MF]$/.test(v.sexe||'')){const m=text.match(/sexe\W{0,6}(M|F)/i);v.sexe=m?m[1].toUpperCase():''}
+ const n=[...new Set(L.filter(l=>!/<</.test(l)).flatMap(l=>l.replace(/(\d)\s(?=\d)/g,'$1').match(/(?<!\d)\d{10}(?!\d)/g)||[]))];if(n.length===1)v.nni=n[0];
+ v.piece||=/passeport/i.test(text)?'Passeport':/carte\s+nationale|carte\s+d.identit/i.test(text)?"Carte nationale d'identité":/extrait|acte\s+de\s+naissance/i.test(text)?'Extrait de naissance':/certificat\s+de\s+nationalit/i.test(text)?'Certificat de nationalité':/carte\s+de\s+s[ée]jour/i.test(text)?'Carte de séjour':'';
+ return v}
+window.lirePiece=lire;
+let wk=null;
+const ocr=stat=>wk||=(async()=>{try{if(!window.Tesseract)await new Promise((r,j)=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';s.onload=r;s.onerror=j;document.head.append(s)});return await Tesseract.createWorker('fra',1,{logger:m=>ocr.on?.(m)})}catch{wk=null;throw{code:'charge'}}})();
+async function gris(b){const i=await createImageBitmap(b),k=Math.min(2,2000/Math.max(i.width,i.height)),c=document.createElement('canvas');c.width=i.width*k;c.height=i.height*k;const x=c.getContext('2d');x.drawImage(i,0,0,c.width,c.height);const d=x.getImageData(0,0,c.width,c.height),p=d.data;for(let n=0;n<p.length;n+=4)p[n]=p[n+1]=p[n+2]=p[n]*.3+p[n+1]*.59+p[n+2]*.11;x.putImageData(d,0,0);return c}
+sample={limits:async()=>({images:{maxCount:4}}),async json({images,stat}){stat('Chargement du lecteur… La première fois peut prendre une minute.');ocr.on=m=>{if(m.status==='recognizing text')stat(`Lecture de la pièce… ${Math.round(m.progress*100)} %`)};const w=await ocr();let t='';for(const b of images)t+=(await w.recognize(await gris(b))).data.text+'\n';return lire(t)}};
+
+if(PUB){
+ document.querySelectorAll('[data-new]').forEach(b=>b.onclick=()=>{const d=blank(b.dataset.new);if(sent)for(const k of[...ADR.map(a=>a[0]),'declarant','declTel'])d[k]=sent[k]||'';open(d)});
+ $('sentP').onclick=async e=>{const b=e.target;b.disabled=true;b.textContent='Préparation…';try{const D=await mkPdf('Fiche de recensement');await fiche(D,sent,true);b.textContent=await saveF(D,'Fiche '+full(sent))}catch{b.textContent='Le PDF n’a pas pu être créé'}b.disabled=false;setTimeout(()=>b.textContent='Télécharger cette fiche en PDF',3000)};
+ addEventListener('beforeunload',e=>{if(dr&&dirty)e.preventDefault()});
+ // Vérification du lecteur avec une carte fictive : ajouter #essai à l'adresse
+ if(location.hash==='#essai'){const c=document.createElement('canvas');c.width=1000;c.height=620;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,1000,620);x.fillStyle='#000';x.font='34px Arial';["CARTE NATIONALE D'IDENTITÉ",'Nom : EXEMPLE','Prénom : AMADOU','Date de naissance : 05/03/1980','Lieu de naissance : KAEDI','Sexe : M','NNI : 0123456789'].forEach((t,i)=>x.fillText(t,60,80+i*75));open(blank('personne'));c.toBlob(b=>importer([b],-1))}
+}else{
+ const vue=on=>{$('login').hidden=on;$('app').hidden=!on};
+ async function charger(){try{const R=[];for(let o=0;;o+=1000){const p=await(await api(`${T}?select=id,type,data,cree_le&order=cree_le.desc,id&limit=1000&offset=${o}`)).json();R.push(...p);if(p.length<1000)break}
+   rows=R.filter(r=>SIT[r.type]).map(clean);loaded=true;draw();if($('msg').textContent===errT())say()}catch(e){if(e.code==='refus'){store(null);loaded=false;vue(false)}else say(errT())}}
+ globalThis.charger=charger;
+ const entrer=async()=>{vue(true);await charger();if(ses)api('/rest/v1/recensement_reglages?select=data').then(r=>r.json()).then(d=>{if(d[0])set={...DEF,...d[0].data}}).catch(()=>{})};
+ $('login').onsubmit=async e=>{e.preventDefault();$('lB').disabled=true;$('lE').textContent='';try{await auth('password',{email:$('lM').value.trim(),password:$('lP').value});$('lP').value='';await entrer()}catch(x){$('lE').textContent=x?.code==='refus'?'E-mail ou mot de passe incorrect.':'Connexion impossible. Vérifiez internet.'}$('lB').disabled=false};
+ $('bOut').onclick=()=>{store(null);location.reload()};
+ setInterval(()=>{if(ses&&!document.hidden&&!dr&&!document.querySelector('dialog[open]'))charger()},60000);
+ try{ses=JSON.parse(localStorage.getItem(SK))}catch{}
+ ses?entrer():vue(false);
+}
+
+}
