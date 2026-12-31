@@ -1,17 +1,40 @@
 <!DOCTYPE html>
 <html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Recensement état civil</title><meta name="description" content="Formulaire pour recenser les enfants sans papiers et les personnes."><link rel="icon" href="data:,">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;600;700&family=Noto+Sans+Arabic:wght@400;700&display=swap">
-<link rel="stylesheet" href="style.css"></head>
-<body data-mode="public">
-<header><div class="w"><h1>Recensement état civil</h1><p>Enfants sans papiers et personnes, avec les justificatifs de la famille.</p></div></header>
-<main class="w" id="home">
-<div id="sent" role="status" hidden><b>Fiche envoyée. Merci !</b><span>La fiche de <strong id="sentN"></strong> est bien enregistrée.</span><button id="sentP">Télécharger cette fiche en PDF</button></div>
-<button class="g big" data-new="enfant">Recenser un enfant sans papiers</button>
-<button class="p big" data-new="personne">Recenser une personne</button>
-<div class="info"><b>À préparer</b><span>Pour un enfant : son nom, sa date de naissance, et la photo des papiers de son père, de sa mère, de son oncle ou d’un autre proche.</span><span>Pour une personne : la photo de sa pièce d’identité, si elle en a une.</span></div>
-<div class="info"><b>Vos informations</b><span>Ce recensement est fait par Brahim Mamadou Ly. Ce n’est pas un service de l’État : envoyer une fiche ne remplace pas une demande de papiers.</span><span>Lui seul peut lire les fiches et les photos envoyées. Pour corriger ou effacer une fiche, appelez ou écrivez sur WhatsApp au 41970894.</span></div>
-<p class="note">Brahim Mamadou Ly, 41970894, année 2026/2027</p></main>
-<dialog id="dF" aria-labelledby="fT"><div class="top"><h2 id="fT"></h2><button id="fX">Fermer</button></div><div class="in" id="fB"></div>
-<div class="bot"><p id="fErr" role="alert" hidden></p><button class="p" id="fOk">Enregistrer</button></div></dialog>
-<script src="app.js"></script></body></html>
+<title>Recensement des enfants</title><meta name="description" content="Écrire le nom de l'enfant et le NNI d'un membre de sa famille."><link rel="icon" href="data:,">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0c1f18);--ink:light-dark(#10231b,#eef5ef);--soft:light-dark(#4d6157,#a9beb2);--line:light-dark(#9fb3a8,#46655a);--main:#00573d;--gold:#ffcf33;--red:light-dark(#b3201f,#ff9c94)}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 "Noto Sans",system-ui,sans-serif}
+header{background:var(--main);color:#fff;border-bottom:5px solid var(--gold);padding:22px 16px}h1{margin:0 auto;max-width:520px;font-size:27px;line-height:1.15}
+main{max-width:552px;margin:auto;padding:22px 16px 48px}form{display:grid;gap:22px}
+label,legend{font-weight:700;padding:0}input[type=text]{display:block;width:100%;min-height:54px;margin-top:6px;padding:10px 14px;font:inherit;font-size:19px;color:inherit;background:var(--bg);border:2px solid var(--line);border-radius:10px}
+fieldset{border:0;margin:0;padding:0;min-width:0}.tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin-top:6px;border:2px solid var(--main);border-radius:10px;overflow:hidden}
+.tabs label{position:relative;display:grid;place-items:center;min-height:54px;cursor:pointer}.tabs label+label{border-inline-start:1px solid var(--line)}.tabs input{position:absolute;opacity:0}.tabs label:has(:checked){background:var(--main);color:#fff}
+:focus-visible,.tabs label:has(:focus-visible){outline:3px solid var(--gold);outline-offset:-3px}
+button{min-height:58px;border:0;border-radius:10px;background:var(--gold);color:#10231b;font:inherit;font-size:19px;font-weight:700;cursor:pointer}button:disabled{opacity:.6}
+#m{margin:0;font-weight:700}#m:empty{display:none}#m.e{color:var(--red)}#m.k{background:var(--main);color:#fff;border-radius:10px;padding:14px}.n{color:var(--soft);font-size:14px;margin:26px 0 0}
+</style></head><body>
+<header><h1>Recensement des enfants sans papiers</h1></header>
+<main><form id="f" novalidate>
+<label>Nom complet de l’enfant<input type="text" id="nom" maxlength="120" autocomplete="off" autocapitalize="words"></label>
+<fieldset><legend>Membre de la famille qui justifie son identité</legend><div class="tabs">
+<label><input type="radio" name="lien" value="Père" checked>Père</label><label><input type="radio" name="lien" value="Mère">Mère</label><label><input type="radio" name="lien" value="Oncle">Oncle</label><label><input type="radio" name="lien" value="Tante">Tante</label></div></fieldset>
+<label><span id="l">NNI du père</span><input type="text" id="nni" inputmode="numeric" maxlength="14" autocomplete="off" placeholder="10 chiffres"></label>
+<p id="m" role="status"></p><button id="b">Envoyer</button></form>
+<p class="n">Envoyez ces informations avec l’accord de la famille. Seul Brahim Mamadou Ly peut les lire. Pour corriger ou effacer : WhatsApp 41970894. Ce n’est pas un service de l’État. Année 2026/2027.</p></main>
+<script>
+const $=i=>document.getElementById(i),K='sb_publishable_Q6ucwmpsAd13WWsSqD5Bzw_rfNHjq8h';let id='';
+const say=(t,c)=>{$('m').textContent=t;$('m').className=c},lien=()=>document.querySelector('[name=lien]:checked').value;
+const label=()=>$('l').textContent='NNI '+({'Père':'du père','Mère':'de la mère','Oncle':'de l’oncle','Tante':'de la tante'})[lien()];
+document.querySelectorAll('[name=lien]').forEach(r=>r.onchange=()=>{label();say('','')});label();
+$('f').oninput=()=>{id='';say('','')};
+$('f').onsubmit=async e=>{e.preventDefault();
+ const nom=$('nom').value.trim().replace(/\s+/g,' '),nni=$('nni').value.replace(/\D/g,''),l=lien();
+ if(nom.length<2){say('Écrivez le nom de l’enfant.','e');return $('nom').focus()}
+ if(nni.length!==10){say(`Le NNI doit avoir 10 chiffres. Vous en avez écrit ${nni.length}.`,'e');return $('nni').focus()}
+ $('b').disabled=true;$('b').textContent='Envoi…';id||=crypto.randomUUID();const d=new Date().toISOString();
+ try{const r=await fetch('https://ioamdolgiwtfqircaxgk.supabase.co/rest/v1/recensement_fiches',{method:'POST',headers:{apikey:K,Authorization:'Bearer '+K,'Content-Type':'application/json',Prefer:'return=minimal'},body:JSON.stringify({id,type:'enfant',data:{prenom:nom,situation:'Sans papiers',manque:[],scans:[],proches:[{lien:l,nni,scans:[]}],cree:d,maj:d}})});
+  if(!r.ok&&r.status!==409)throw /quota/.test(await r.text())?'Trop d’envois aujourd’hui. Réessayez demain.':'';
+  $('f').reset();label();id='';say(`${nom} est enregistré. Vous pouvez écrire un autre enfant.`,'k')}
+ catch(x){say(typeof x==='string'&&x||'Envoi impossible. Vérifiez internet puis touchez encore Envoyer.','e')}
+ $('b').disabled=false;$('b').textContent='Envoyer'};
+</script></body></html>

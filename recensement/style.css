@@ -42,3 +42,4 @@ dialog{border:0;padding:0;background:var(--bg);color:var(--ink);width:100%;max-w
 #login{max-width:420px;margin:32px auto;display:grid;gap:14px}header p{padding-block:10px 18px}
 
 .ck input{flex:none}header .t span{flex:none}header .t button{padding-inline:10px;font-size:15px}
+header .t h1{font-size:clamp(19px,5.4vw,34px)}
