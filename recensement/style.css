@@ -40,3 +40,5 @@ dialog{border:0;padding:0;background:var(--bg);color:var(--ink);width:100%;max-w
 #home{padding-block:22px 60px;display:grid;gap:18px}#home .big{min-height:74px;font-size:19px}#home p{max-width:65ch}.info{background:var(--field);border-radius:12px;padding:16px;display:grid;gap:8px;font-size:15px}
 #sent{background:var(--fill);border-radius:12px;padding:16px;display:grid;gap:12px}#sent b{font-size:19px}
 #login{max-width:420px;margin:32px auto;display:grid;gap:14px}header p{padding-block:10px 18px}
+
+.ck input{flex:none}header .t span{flex:none}header .t button{padding-inline:10px;font-size:15px}
