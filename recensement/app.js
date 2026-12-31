@@ -33,7 +33,7 @@ function draw(){
  if(!loaded)return;
  const q=norm($('q').value).split(/\s+/).filter(Boolean),s=$('fS').value,all=tab==='enfant'?E:P;
  const L=all.filter(r=>(!s||r.situation===s)&&q.every(w=>norm([r.prenom,r.nom,r.nomAr,r.village,r.nni,r.numero,r.pere,r.mere,r.tel,...(r.proches||[]).flatMap(p=>[p.nom,p.nni])].join(' ')).includes(w))).sort((a,b)=>full(a).localeCompare(full(b),'fr'));
- $('list').innerHTML=L.map(r=>`<li><button data-id="${esc(r.id)}"><span><b>${esc(full(r))}</b><small>${esc([r.type==='personne'?r.role:'',age(r),r.village].filter(Boolean).join(', '))}</small>${r.type==='enfant'?`<small>${(r.proches||[]).length?esc(r.proches.map(p=>p.lien+(p.nni?', NNI '+p.nni:'')).join(' ; ')):'Aucun justificatif'}</small>`:''}</span><span class="tag ${['no','mid','ok'][SIT[r.type].indexOf(r.situation)]||'no'}">${esc(r.situation)}</span></button></li>`).join('')
+ $('list').innerHTML=L.map(r=>`<li><button data-id="${esc(r.id)}"><span><b>${esc(full(r))}</b><small>${esc([r.type==='personne'?r.role:'',age(r),r.village,r.type==='personne'&&r.nni?'NNI '+r.nni:''].filter(Boolean).join(', '))}</small>${r.type==='enfant'?`<small>${(r.proches||[]).length?esc(r.proches.map(p=>p.lien+(p.nni?', NNI '+p.nni:'')).join(' ; ')):'Aucun justificatif'}</small>`:''}</span><span class="tag ${['no','mid','ok'][SIT[r.type].indexOf(r.situation)]||'no'}">${esc(r.situation)}</span></button></li>`).join('')
  ||`<li class="empty"><b>${all.length?'Aucune fiche trouvée':'Aucune fiche pour le moment'}</b>${all.length?'Changez la recherche ou le filtre.':'Touchez le bouton jaune pour commencer.'}</li>`;
 }
 function filt(){$('fS').innerHTML='<option value="">Toutes les situations</option>'+SIT[tab].map(s=>`<option>${s}</option>`).join('')}

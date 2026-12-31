@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Recensement des enfants</title><meta name="description" content="Écrire le nom de l'enfant et le NNI d'un membre de sa famille."><link rel="icon" href="data:,">
+<title>Recensement état civil</title><meta name="description" content="Recenser un enfant sans papiers ou une autre personne."><link rel="icon" href="data:,">
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#fff,#0c1f18);--ink:light-dark(#10231b,#eef5ef);--soft:light-dark(#4d6157,#a9beb2);--line:light-dark(#9fb3a8,#46655a);--main:#00573d;--gold:#ffcf33;--red:light-dark(#b3201f,#ff9c94)}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 "Noto Sans",system-ui,sans-serif}
@@ -11,30 +11,35 @@ fieldset{border:0;margin:0;padding:0;min-width:0}.tabs{display:grid;grid-templat
 .tabs label{position:relative;display:grid;place-items:center;min-height:54px;cursor:pointer}.tabs label+label{border-inline-start:1px solid var(--line)}.tabs input{position:absolute;opacity:0}.tabs label:has(:checked){background:var(--main);color:#fff}
 :focus-visible,.tabs label:has(:focus-visible){outline:3px solid var(--gold);outline-offset:-3px}
 button{min-height:58px;border:0;border-radius:10px;background:var(--gold);color:#10231b;font:inherit;font-size:19px;font-weight:700;cursor:pointer}button:disabled{opacity:.6}
+.trois{grid-template-columns:repeat(3,minmax(0,1fr))}.deux{grid-template-columns:repeat(2,minmax(0,1fr));margin:0}.deux label{min-height:62px;font-size:19px}[hidden]{display:none!important}small{font-weight:400;color:var(--soft);font-size:15px;display:block}
 #m{margin:0;font-weight:700}#m:empty{display:none}#m.e{color:var(--red)}#m.k{background:var(--main);color:#fff;border-radius:10px;padding:14px}.n{color:var(--soft);font-size:14px;margin:26px 0 0}
 </style></head><body>
-<header><h1>Recensement des enfants sans papiers</h1></header>
+<header><h1>Recensement état civil</h1></header>
 <main><form id="f" novalidate>
-<label>Nom complet de l’enfant<input type="text" id="nom" maxlength="120" autocomplete="off" autocapitalize="words"></label>
-<fieldset><legend>Membre de la famille qui justifie son identité</legend><div class="tabs">
+<fieldset><legend>Qui voulez-vous recenser ?</legend><div class="tabs deux" style="margin-top:6px"><label><input type="radio" name="type" value="enfant" checked>Un enfant</label><label><input type="radio" name="type" value="personne">Autre personne</label></div></fieldset>
+<label><span id="ln">Nom complet de l’enfant</span><input type="text" id="nom" maxlength="120" autocomplete="off" autocapitalize="words"></label>
+<fieldset id="fE"><legend>Membre de la famille qui justifie son identité</legend><div class="tabs">
 <label><input type="radio" name="lien" value="Père" checked>Père</label><label><input type="radio" name="lien" value="Mère">Mère</label><label><input type="radio" name="lien" value="Oncle">Oncle</label><label><input type="radio" name="lien" value="Tante">Tante</label></div></fieldset>
-<label><span id="l">NNI du père</span><input type="text" id="nni" inputmode="numeric" maxlength="14" autocomplete="off" placeholder="10 chiffres"></label>
+<fieldset id="fP" hidden><legend>Cette personne est</legend><div class="tabs trois">
+<label><input type="radio" name="role" value="Père de famille" checked>Père</label><label><input type="radio" name="role" value="Mère de famille">Mère</label><label><input type="radio" name="role" value="Autre">Autre</label></div></fieldset>
+<label><span id="l">NNI du père</span><small id="opt" hidden>Laissez vide si elle n’a pas de NNI.</small><input type="text" id="nni" inputmode="numeric" maxlength="14" autocomplete="off" placeholder="10 chiffres"></label>
 <p id="m" role="status"></p><button id="b">Envoyer</button></form>
 <p class="n">Envoyez ces informations avec l’accord de la famille. Seul Brahim Mamadou Ly peut les lire. Pour corriger ou effacer : WhatsApp 41970894. Ce n’est pas un service de l’État. Année 2026/2027.</p></main>
 <script>
 const $=i=>document.getElementById(i),K='sb_publishable_Q6ucwmpsAd13WWsSqD5Bzw_rfNHjq8h';let id='';
-const say=(t,c)=>{$('m').textContent=t;$('m').className=c},lien=()=>document.querySelector('[name=lien]:checked').value;
-const label=()=>$('l').textContent='NNI '+({'Père':'du père','Mère':'de la mère','Oncle':'de l’oncle','Tante':'de la tante'})[lien()];
-document.querySelectorAll('[name=lien]').forEach(r=>r.onchange=()=>{label();say('','')});label();
-$('f').oninput=()=>{id='';say('','')};
+const say=(t,c)=>{$('m').textContent=t;$('m').className=c},val=n=>document.querySelector(`[name=${n}]:checked`).value;
+const maj=()=>{const e=val('type')==='enfant';$('fE').hidden=!e;$('fP').hidden=$('opt').hidden=e;$('ln').textContent=e?'Nom complet de l’enfant':'Nom complet de la personne';
+ $('l').textContent=e?'NNI '+({'Père':'du père','Mère':'de la mère','Oncle':'de l’oncle','Tante':'de la tante'})[val('lien')]:'NNI de la personne'};
+maj();
+$('f').oninput=()=>{id='';say('','');maj()};
 $('f').onsubmit=async e=>{e.preventDefault();
- const nom=$('nom').value.trim().replace(/\s+/g,' '),nni=$('nni').value.replace(/\D/g,''),l=lien();
- if(nom.length<2){say('Écrivez le nom de l’enfant.','e');return $('nom').focus()}
- if(nni.length!==10){say(`Le NNI doit avoir 10 chiffres. Vous en avez écrit ${nni.length}.`,'e');return $('nni').focus()}
+ const nom=$('nom').value.trim().replace(/\s+/g,' '),nni=$('nni').value.replace(/\D/g,''),t=val('type'),e2=t==='enfant';
+ if(nom.length<2){say(e2?'Écrivez le nom de l’enfant.':'Écrivez le nom de la personne.','e');return $('nom').focus()}
+ if(nni.length!==10&&(e2||$('nni').value.trim())){say(`Le NNI doit avoir 10 chiffres. Vous en avez écrit ${nni.length}.`,'e');return $('nni').focus()}
  $('b').disabled=true;$('b').textContent='Envoi…';id||=crypto.randomUUID();const d=new Date().toISOString();
- try{const r=await fetch('https://ioamdolgiwtfqircaxgk.supabase.co/rest/v1/recensement_fiches',{method:'POST',headers:{apikey:K,Authorization:'Bearer '+K,'Content-Type':'application/json',Prefer:'return=minimal'},body:JSON.stringify({id,type:'enfant',data:{prenom:nom,situation:'Sans papiers',manque:[],scans:[],proches:[{lien:l,nni,scans:[]}],cree:d,maj:d}})});
+ try{const r=await fetch('https://ioamdolgiwtfqircaxgk.supabase.co/rest/v1/recensement_fiches',{method:'POST',headers:{apikey:K,Authorization:'Bearer '+K,'Content-Type':'application/json',Prefer:'return=minimal'},body:JSON.stringify({id,type:t,data:{prenom:nom,manque:[],scans:[],cree:d,maj:d,...(e2?{situation:'Sans papiers',proches:[{lien:val('lien'),nni,scans:[]}]}:{situation:nni?'A ses papiers':'Sans papiers',role:val('role'),nni,proches:[]})}})});
   if(!r.ok&&r.status!==409)throw /quota/.test(await r.text())?'Trop d’envois aujourd’hui. Réessayez demain.':'';
-  $('f').reset();label();id='';say(`${nom} est enregistré. Vous pouvez écrire un autre enfant.`,'k')}
+  $('f').reset();document.querySelector(`[name=type][value=${t}]`).checked=true;maj();id='';say(`C’est enregistré : ${nom}. Vous pouvez continuer.`,'k')}
  catch(x){say(typeof x==='string'&&x||'Envoi impossible. Vérifiez internet puis touchez encore Envoyer.','e')}
  $('b').disabled=false;$('b').textContent='Envoyer'};
 </script></body></html>
