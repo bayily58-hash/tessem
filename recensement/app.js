@@ -53,6 +53,7 @@ function form(){
  ${e?`<fieldset><legend>Justificatifs des proches</legend><p class="note">Ajoutez les papiers du père, de la mère, d’un oncle ou de tout autre proche.</p>${dr.proches.map((p,i)=>`<div class="pr" data-p="${i}"><label class="pick s">Importer sa pièce et remplir<input type="file" id="imp${i}" data-imp="${i}" accept="image/*" multiple></label>${st(i)}${phs(p.scans,i)}<div class="gr">${PF.map(f=>inp('p'+i+'_',f,p)).join('')}</div><button class="d" data-rmp="${i}">Retirer ce proche</button></div>`).join('')}<div class="two"><button data-addp="Père">Ajouter le père</button><button data-addp="Mère">Ajouter la mère</button><button data-addp="Oncle">Ajouter un oncle</button><button data-addp="Autre proche">Autre proche</button></div>${ad.length?`<label class="f">Ou reprendre une personne déjà recensée<select id="reuse"><option value="">Choisir une personne</option>${ad.sort((a,b)=>full(a).localeCompare(full(b))).map(a=>`<option value="${esc(a.id)}">${esc(full(a)+(a.role?' ('+a.role+')':''))}</option>`).join('')}</select></label>`:''}</fieldset>`:''}
  <label class="f">Observations<textarea id="m_obs" data-k="obs" rows="3">${esc(dr.obs)}</textarea></label>
  ${PUB||dr.declarant?`<fieldset><legend>${PUB?'Vous qui remplissez cette fiche':'Fiche remplie par'}</legend><div class="gr">${inp('m_',['declarant','Votre nom complet'],dr)}${inp('m_',['declTel','Votre téléphone','tel'],dr)}</div>${PUB?`<div class="ck"><label><input type="checkbox" id="acc"${dr.acc?' checked':''}> J’ai l’accord de la famille ou de la personne pour envoyer ces informations et ces photos.</label></div>`:''}</fieldset>`:''}
+ ${dr.isNew||!e?'':`<button class="g" id="fS2">Ajouter son frère ou sa sœur</button>`}
  ${dr.isNew?'':`<div class="two"><button id="fP">Fiche en PDF</button><button class="d" id="fD">Supprimer la fiche</button></div>`}`;
  $('fOk').disabled=busy||!db;
  dr.proches.forEach((p,i)=>{const e=$('p'+i+'_nom');if(e&&!p.nom)e.placeholder=nomJ(p,dr)});
@@ -76,6 +77,8 @@ $('fB').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)re
  else if(d.rmp){if(b.dataset.c){dr.proches.splice(+d.rmp,1);autoK=new Set([...autoK].filter(x=>x[0]==='m'));touch();form()}else{b.dataset.c=1;b.textContent='Confirmer le retrait'}}
  else if(d.del){const[i,j]=d.del.split(',').map(Number);(i<0?dr:dr.proches[i]).scans.splice(j,1);touch();form()}
  else if(b.id==='fD'){if(b.dataset.c)remove();else{b.dataset.c=1;b.textContent='Confirmer la suppression définitive'}}
+ else if(b.id==='fS2'){if(dirty)return ferr('Enregistrez d’abord les changements de cette fiche.');
+  const n=blank('enfant'),o=dr;[...ADR.map(a=>a[0]),'pere','mere'].forEach(k=>n[k]=o[k]||'');n.proches=o.proches.map(p=>({...p,nom:nomJ(p,o),scans:p.scans.filter(s=>s.id).map(s=>({id:s.id}))}));open(n);ferr('Écrivez seulement le nom du frère ou de la sœur, puis enregistrez.');$('m_prenom').scrollIntoView({block:'center'});$('m_prenom').focus()}
  else if(b.id==='fP')onePdf(b)});
 $('fX').onclick=tryClose;$('dF').addEventListener('cancel',e=>{e.preventDefault();tryClose()});
 
