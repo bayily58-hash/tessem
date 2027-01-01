@@ -45,3 +45,5 @@ dialog{border:0;padding:0;background:var(--bg);color:var(--ink);width:100%;max-w
 header .t h1{font-size:clamp(19px,5.4vw,34px)}
 
 header .sl{padding-block:8px 0;font-size:14px;line-height:1.4}header .sl b{color:var(--gold)}
+
+#list .nat{display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:14px;color:var(--soft);padding:10px 0;border-bottom:1px solid var(--line)}#list li:has(.nat)>button{border-bottom:0;padding-bottom:0}#list .nat button{width:auto;border:1px solid var(--line);border-radius:8px;padding:6px 12px;font-weight:600;font-size:14px;color:var(--ink)}

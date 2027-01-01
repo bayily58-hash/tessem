@@ -6,7 +6,7 @@ const PIECES=["Carte nationale d'identité",'Passeport','Extrait de naissance','
 const MANQ=['Acte de naissance','Numéro national (NNI)',"Carte d'identité",'Certificat de nationalité','Passeport'];
 const SIT={enfant:['Sans papiers','Dossier déposé','Papiers obtenus'],personne:['Sans papiers','Dossier en cours','A ses papiers','A un autre papier']};
 const ADR=[['village','Village ou localité'],['commune','Commune'],['moughataa','Moughataa'],['wilaya','Wilaya']];
-const ID=[['prenom','Prénom'],['nom','Nom de famille'],['nomAr','Nom en arabe (facultatif)'],['sexe','Sexe',['','Garçon / Homme','Fille / Femme']],['naissance','Date de naissance','date'],['annee','Ou année approximative','num'],['lieuN','Lieu de naissance']];
+const ID=[['prenom','Prénom'],['nom','Nom de famille'],['nomAr','Nom en arabe (facultatif)'],['nat','Nationalité',['','Mauritanien(ne)','Sénégalais(e)']],['sexe','Sexe',['','Garçon / Homme','Fille / Femme']],['naissance','Date de naissance','date'],['annee','Ou année approximative','num'],['lieuN','Lieu de naissance']];
 const F={
  enfant:[['Identité de l’enfant',[...ID,['pere','Nom complet du père'],['mere','Nom complet de la mère'],['ecole','École et classe'],['tel','Téléphone du responsable','tel']]],['Adresse',ADR]],
  personne:[['Identité',[['role','Rôle dans la famille',['Père de famille','Mère de famille','Grand-parent','Oncle ou tante','Jeune adulte','Autre']],...ID,['pere','Nom complet du père'],['mere','Nom complet de la mère'],['garant','Justifié par (nom complet)'],['matri','Situation matrimoniale',['','Célibataire','Marié(e)','Divorcé(e)','Veuf ou veuve']],['conjoint','Nom du conjoint'],['nbEnf','Nombre d’enfants','num'],['metier','Profession'],['tel','Téléphone','tel']]],
@@ -33,7 +33,7 @@ function draw(){
  if(!loaded)return;
  const q=norm($('q').value).split(/\s+/).filter(Boolean),s=$('fS').value,all=tab==='enfant'?E:P;
  const L=all.filter(r=>(!s||r.situation===s)&&q.every(w=>norm([r.prenom,r.nom,r.nomAr,r.village,r.nni,r.numero,r.pere,r.mere,r.tel,...(r.proches||[]).flatMap(p=>[p.nom,p.nni])].join(' ')).includes(w))).sort((a,b)=>full(a).localeCompare(full(b),'fr'));
- $('list').innerHTML=L.map(r=>`<li><button data-id="${esc(r.id)}"><span><b>${esc(full(r))}</b><small>${esc([r.type==='personne'?r.role:'',age(r),r.village,r.type==='personne'&&r.nni?'NNI '+r.nni:'',r.type==='personne'&&!r.nni&&r.piece?[r.piece,r.numero].filter(Boolean).join(' '):''].filter(Boolean).join(', '))}</small>${r.type==='enfant'?`<small>${(r.proches||[]).length?esc(r.proches.map(p=>p.lien+(nomJ(p,r)?' '+nomJ(p,r):'')+(p.nni?', NNI '+p.nni:'')).join(' ; ')):'Aucun justificatif'}</small>`:''}</span><span class="tag ${['no','mid','ok','mid'][SIT[r.type].indexOf(r.situation)]||'no'}">${esc(r.situation)}</span></button></li>`).join('')
+ $('list').innerHTML=L.map(r=>`<li><button data-id="${esc(r.id)}"><span><b>${esc(full(r))}</b><small>${esc([r.nat,r.type==='personne'?r.role:'',age(r),r.village,r.type==='personne'&&r.nni?'NNI '+r.nni:'',r.type==='personne'&&!r.nni&&r.piece?[r.piece,r.numero].filter(Boolean).join(' '):''].filter(Boolean).join(', '))}</small>${r.type==='enfant'?`<small>${(r.proches||[]).length?esc(r.proches.map(p=>p.lien+(nomJ(p,r)?' '+nomJ(p,r):'')+(p.nni?', NNI '+p.nni:'')).join(' ; ')):'Aucun justificatif'}</small>`:''}</span><span class="tag ${['no','mid','ok','mid'][SIT[r.type].indexOf(r.situation)]||'no'}">${esc(r.situation)}</span></button>${r.nat?'':`<div class="nat"><span style="flex-basis:100%">Nationalité à choisir :</span><button data-nat="M" data-r="${esc(r.id)}">Mauritanien(ne)</button><button data-nat="S" data-r="${esc(r.id)}">Sénégalais(e)</button></div>`}</li>`).join('')
  ||`<li class="empty"><b>${all.length?'Aucune fiche trouvée':'Aucune fiche pour le moment'}</b>${all.length?'Changez la recherche ou le filtre.':'Touchez le bouton jaune pour commencer.'}</li>`;
 }
 function filt(){$('fS').innerHTML='<option value="">Toutes les situations</option>'+SIT[tab].map(s=>`<option>${s}</option>`).join('')}
@@ -78,7 +78,7 @@ $('fB').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)re
  else if(d.del){const[i,j]=d.del.split(',').map(Number);(i<0?dr:dr.proches[i]).scans.splice(j,1);touch();form()}
  else if(b.id==='fD'){if(b.dataset.c)remove();else{b.dataset.c=1;b.textContent='Confirmer la suppression définitive'}}
  else if(b.id==='fS2'){if(dirty)return ferr('Enregistrez d’abord les changements de cette fiche.');
-  const n=blank('enfant'),o=dr;[...ADR.map(a=>a[0]),'pere','mere'].forEach(k=>n[k]=o[k]||'');n.proches=o.proches.map(p=>({...p,nom:nomJ(p,o),scans:p.scans.filter(s=>s.id).map(s=>({id:s.id}))}));open(n);ferr('Écrivez seulement le nom du frère ou de la sœur, puis enregistrez.');$('m_prenom').scrollIntoView({block:'center'});$('m_prenom').focus()}
+  const n=blank('enfant'),o=dr;[...ADR.map(a=>a[0]),'pere','mere','nat'].forEach(k=>n[k]=o[k]||'');n.proches=o.proches.map(p=>({...p,nom:nomJ(p,o),scans:p.scans.filter(s=>s.id).map(s=>({id:s.id}))}));open(n);ferr('Écrivez seulement le nom du frère ou de la sœur, puis enregistrez.');$('m_prenom').scrollIntoView({block:'center'});$('m_prenom').focus()}
  else if(b.id==='fP')onePdf(b)});
 $('fX').onclick=tryClose;$('dF').addEventListener('cancel',e=>{e.preventDefault();tryClose()});
 
@@ -191,18 +191,18 @@ function nomJ(p,r){
  const c={};for(const x of rows)if(x.type==='enfant'&&p.nni&&x.proches.some(q=>q.lien==='Père'&&q.nni===p.nni)){const d=dePere(x);if(d)c[d]=(c[d]||0)+1}
  return Object.entries(c).sort((a,b)=>b[1]-a[1])[0]?.[0]||dePere(r)}
 async function liste(D,t,L){await D.h(`${t} (${L.length})`,32);if(!L.length)return D.kv([['Résultat','Aucune fiche']]);
- if(L[0].type==='enfant')await D.table([['N°',6],['Nom de l’enfant',29],['Justifié par',29],['Lien',10],['NNI',17],['Situation',15]],L.map((r,i)=>{const P=r.proches||[];return[i+1,full(r),P.map(p=>nomJ(p,r)||'-').join('\n'),P.map(p=>p.lien).join('\n'),P.map(p=>p.nni||'-').join('\n'),r.situation]}));
- else await D.table([['N°',6],['Nom complet',24],['Rôle',13],['Justifié par',22],['Papier',15],['NNI ou numéro',17],['Situation',14]],L.map((r,i)=>[i+1,full(r),r.role,r.garant||'-',r.piece||(r.nni?'NNI':'Aucun'),r.nni||r.numero,r.situation]))}
+ if(L[0].type==='enfant')await D.table([['N°',5],['Nom de l’enfant',25],['Nationalité',17],['Justifié par',25],['Lien',9],['NNI ou n° carte',18],['Situation',14]],L.map((r,i)=>{const P=r.proches||[];return[i+1,full(r),r.nat||'-',P.map(p=>nomJ(p,r)||'-').join('\n'),P.map(p=>p.lien).join('\n'),P.map(p=>p.nni||'-').join('\n'),r.situation]}));
+ else await D.table([['N°',5],['Nom complet',22],['Nationalité',17],['Rôle',12],['Justifié par',19],['Papier',13],['NNI ou numéro',18],['Situation',14]],L.map((r,i)=>[i+1,full(r),r.nat||'-',r.role,r.garant||'-',r.piece||(r.nni?'NNI':'Aucun'),r.nni||r.numero,r.situation]))}
 const fn=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^\p{L}\d]+/gu,' ').trim().replace(/ /g,'_')+'.pdf';
 async function saveF(D,name){const b=await D.done();if(!dl)return 'Le téléchargement n’est pas disponible ici.';
  try{await dl.save({filename:fn(name),data:b});return 'PDF prêt.'}catch(e){return e?.code==='declined'?'Téléchargement annulé.':e?.code==='host_unavailable'?'Ouvrez la page dans Chrome pour enregistrer le fichier.':'Le PDF n’a pas pu être enregistré. Réessayez.'}}
 async function onePdf(b){const r=dr;b.disabled=true;b.textContent='Préparation…';let t;try{const D=await mkPdf('Fiche de recensement');await fiche(D,r,true);t=await saveF(D,'Fiche '+full(r))}catch{t='Le PDF n’a pas pu être créé.'}b.disabled=false;b.textContent='Fiche en PDF';if(dr===r)ferr(t==='PDF prêt.'?'':t)}
 if(!PUB){$('bPdf').onclick=()=>{$('pV').innerHTML='<option value="">Tous les villages</option>'+[...new Set(rows.map(r=>(r.village||'').trim()).filter(Boolean))].sort().map(v=>`<option>${esc(v)}</option>`).join('');$('pS').textContent=loaded?'':'Les fiches ne sont pas encore chargées.';$('dP').showModal()};
 $('dP').addEventListener('click',async e=>{const k=e.target.dataset.pdf;if(!k||!loaded)return;const B=[...$('dP').querySelectorAll('[data-pdf]')];B.forEach(b=>b.disabled=true);
- const v=$('pV').value,g=t=>rows.filter(r=>r.type===t&&(!v||(r.village||'').trim()===v)).sort((a,b)=>full(a).localeCompare(full(b),'fr')),E=g('enfant'),P=g('personne'),S=t=>$('pS').textContent=t;S('Préparation du PDF…');
- try{const D=await mkPdf(({le:'Liste des enfants',lp:'Liste des personnes',all:'Listes et dossiers'})[k]+(v?', '+v:''));if(k!=='lp')await liste(D,'Enfants recensés',E);if(k==='all')D.y+=20;if(k!=='le')await liste(D,'Personnes recensées',P);
+ const v=$('pV').value,na=$('pN').value,g=t=>rows.filter(r=>r.type===t&&(!na||r.nat===na)&&(!v||(r.village||'').trim()===v)).sort((a,b)=>full(a).localeCompare(full(b),'fr')),E=g('enfant'),P=g('personne'),S=t=>$('pS').textContent=t;S('Préparation du PDF…');
+ try{const D=await mkPdf(({le:'Liste des enfants',lp:'Liste des personnes',all:'Listes et dossiers'})[k]+(na?', '+na:'')+(v?', '+v:''));if(k!=='lp')await liste(D,'Enfants recensés',E);if(k==='all')D.y+=20;if(k!=='le')await liste(D,'Personnes recensées',P);
   if(k==='all'){let n=0;for(const r of[...E,...P]){S(`Fiche ${++n} sur ${E.length+P.length}…`);await D.page();await fiche(D,r,$('pI').checked)}}
-  S(await saveF(D,'TESSEM IDENTITE '+({le:'Liste enfants',lp:'Liste personnes',all:'Complet'})[k]+(v?' '+v:'')))}catch{S('Le PDF n’a pas pu être créé. Réessayez sans les photos.')}
+  S(await saveF(D,'TESSEM IDENTITE '+({le:'Liste enfants',lp:'Liste personnes',all:'Complet'})[k]+(na?' '+na.replace(/\(.*/,''):'')+(v?' '+v:'')))}catch{S('Le PDF n’a pas pu être créé. Réessayez sans les photos.')}
  B.forEach(b=>b.disabled=false)});
 
 }
@@ -218,7 +218,10 @@ document.querySelectorAll('[data-x]').forEach(b=>b.onclick=()=>b.closest('dialog
 if(!PUB){document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{tab=b.dataset.tab;filt();draw()});
 $('q').oninput=$('fS').onchange=draw;
 $('bAdd').onclick=()=>{say();const d=blank(tab),l=[...rows].sort((a,b)=>(b.cree||'').localeCompare(a.cree||''))[0];if(l)ADR.forEach(([k])=>d[k]=l[k]||'');open(d)};
-$('list').onclick=e=>{const b=e.target.closest('[data-id]');if(b){say();open(clone(rows.find(r=>r.id===b.dataset.id)))}};
+$('list').onclick=async e=>{const n=e.target.closest('[data-nat]');
+ if(n){const r=rows.find(x=>x.id===n.dataset.r);if(!r||busy)return;busy=true;n.parentNode.querySelectorAll('button').forEach(x=>x.disabled=true);
+  try{const c=pack(clone(r));c.nat=n.dataset.nat==='M'?'Mauritanien(ne)':'Sénégalais(e)';c.maj=new Date().toISOString();await db.save(r.id,c);say(`${full(r)} : ${c.nat}.`)}catch(x){say(errT(x));draw()}busy=false;return}
+ const b=e.target.closest('[data-id]');if(b){say();open(clone(rows.find(r=>r.id===b.dataset.id)))}};
 filt();draw();
 }
 /*BOOT*/
