@@ -69,7 +69,7 @@ $('f').onsubmit=async e=>{e.preventDefault();
  $('b').disabled=false;$('b').textContent='Envoyer'};
 
 /* Mise à jour automatique : à chaque ouverture, la page cherche une version plus récente, sans effacer une saisie en cours */
-const V=12;
+const V=13;
 async function neuf(){try{const v=(await(await fetch('version.json?'+Date.now(),{cache:'no-store'})).json()).v;
  if(v>V&&!location.search.includes('v='+v)&&!$('b').disabled&&![...document.querySelectorAll('#f input[type=text]')].some(i=>i.value))location.replace(location.pathname+'?v='+v)}catch{}}
 neuf();document.addEventListener('visibilitychange',()=>{if(!document.hidden)neuf()});addEventListener('pageshow',e=>{if(e.persisted)neuf()});

@@ -251,10 +251,16 @@ function clean(row){const d=row.data||{},r={};for(const k in d)if(!['scans','pro
  r.docs=(Array.isArray(d.docs)?d.docs:[]).slice(0,10).filter(x=>x&&typeof x==='object'&&txt(x.t)).map(x=>({t:txt(x.t).slice(0,80),n:txt(x.n).slice(0,80)}));
  r.type=row.type;r.id=row.id;if(!SIT[r.type].includes(r.situation))r.situation='Sans papiers';r.cree=row.cree_le||r.cree;return r}
 
+// Nationalité d'un parent remplie ou corrigée : la même est écrite chez les frères et sœurs qui ont le même numéro de ce parent
+async function famille(id,d){const av=rows.find(r=>r.id===id);
+ for(const p of d.proches||[]){if(!p.nni||!p.nat||av?.proches.some(q=>q.nni===p.nni&&q.nat===p.nat))continue;
+  for(const r of rows){if(r.id===id||r.type!=='enfant'||!r.proches.some(q=>q.nni===p.nni&&q.nat!==p.nat))continue;
+   const c=pack(clone(r));c.proches.forEach(q=>{if(q.nni===p.nni)q.nat=p.nat});await api(`${T}?id=eq.${r.id}`,{method:'PATCH',headers:{Prefer:'return=minimal'},body:J({data:c})})}}}
+
 const J=JSON.stringify,T='/rest/v1/recensement_fiches';
 db={
  insert:(id,d)=>api(T,{method:'POST',headers:{Prefer:'return=minimal'},body:J({id,type:d.type,data:d})}).catch(e=>{if(e.status!==409)throw e}),
- async save(id,d){const old=rows.some(r=>r.id===id);await(old?api(`${T}?id=eq.${id}`,{method:'PATCH',headers:{Prefer:'return=minimal'},body:J({data:d})}):this.insert(id,d));await charger()},
+ async save(id,d){const old=rows.some(r=>r.id===id);await(old?api(`${T}?id=eq.${id}`,{method:'PATCH',headers:{Prefer:'return=minimal'},body:J({data:d})}):this.insert(id,d));if(old)try{await famille(id,d)}finally{await charger()}else await charger()},
  async remove(id){await api(`${T}?id=eq.${id}`,{method:'DELETE'});rows=rows.filter(r=>r.id!==id);draw()},
  setReglages:d=>api('/rest/v1/recensement_reglages',{method:'POST',headers:{Prefer:'resolution=merge-duplicates,return=minimal'},body:J({id:'app',data:d})})};
 const cache=new Map,O='/storage/v1/object/';
