@@ -4,7 +4,7 @@ const $=i=>document.getElementById(i),esc=s=>String(s??'').replace(/[&<>"']/g,c=
 const LIENS=['Père','Mère','Oncle','Tante','Grand-père','Grand-mère','Frère','Sœur','Tuteur','Autre proche'];
 const PIECES=["Carte nationale d'identité",'Passeport','Extrait de naissance','Acte de naissance','Certificat de nationalité','Carte de séjour','Acte de mariage','Jugement','Autre'];
 const MANQ=['Acte de naissance','Numéro national (NNI)',"Carte d'identité",'Certificat de nationalité','Passeport'];
-const DOCS=['Reçu (NNI)','Certificat de décès','Acte de naissance','Certificat de mariage','Certificat de naissance'];
+const DOCS=['Reçu (NNI)','Certificat de décès','Acte de naissance','Certificat de mariage','Certificat de naissance','Certificat de nationalité'];
 // Documents d'une personne, un par ligne
 const docsR=r=>{const L=(r.docs||[]).map(d=>{const n=d.t===DOCS[0]?r.nni:d.n;return d.t+(n?' : '+n:'')});if(r.nni&&!(r.docs||[]).some(d=>d.t===DOCS[0]))L.unshift((r.pi==='Oui'?'Pièce d’identité : ':'NNI : ')+r.nni);if(r.piece)L.push(r.piece+(r.numero?' : '+r.numero:''));return L};
 const SIT={enfant:['Sans papiers','Dossier déposé','Papiers obtenus'],personne:['Sans papiers','Sans pièce d’identité','A une pièce d’identité']};
