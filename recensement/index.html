@@ -17,7 +17,7 @@ button{min-height:58px;border:0;border-radius:10px;background:var(--gold);color:
 <header><h1>TESSEM IDENTITÉ</h1><p class="sl">UN DROIT, UNE IDENTITÉ, UN AVENIR</p><p>Initiative communautaire d’accompagnement à l’accès aux documents d’identité.</p></header>
 <main><form id="f" novalidate>
 <fieldset><legend>Qui voulez-vous recenser ?</legend><div class="tabs deux" style="margin-top:6px"><label><input type="radio" name="type" value="enfant" checked>Un enfant</label><label><input type="radio" name="type" value="personne">Autre personne</label></div></fieldset>
-<label><span id="ln">Nom complet de l’enfant</span><input type="text" id="nom" maxlength="120" autocomplete="off" autocapitalize="words"></label>
+<label><span id="ln">Nom complet de l’enfant</span><small id="optn">Prénom, prénom du père, nom de famille.</small><input type="text" id="nom" maxlength="120" autocomplete="off" autocapitalize="words"></label>
 <fieldset id="fE"><legend>Membre de la famille qui justifie son identité</legend><div class="tabs">
 <label><input type="radio" name="lien" value="Père" checked>Père</label><label><input type="radio" name="lien" value="Mère">Mère</label><label><input type="radio" name="lien" value="Oncle">Oncle</label><label><input type="radio" name="lien" value="Tante">Tante</label></div></fieldset>
 <fieldset id="fP" hidden><legend>Cette personne est</legend><div class="tabs trois">
@@ -31,12 +31,12 @@ button{min-height:58px;border:0;border-radius:10px;background:var(--gold);color:
 <p id="m" role="status"></p><button id="b">Envoyer</button></form>
 <p class="n">Envoyez ces informations avec l’accord de la famille. Seul Brahim Mamadou Ly peut les lire. Pour corriger ou effacer : WhatsApp 41970894. Ce n’est pas un service de l’État. Année 2026/2027.</p></main>
 <script>
-const $=i=>document.getElementById(i),K='sb_publishable_Q6ucwmpsAd13WWsSqD5Bzw_rfNHjq8h';let id='';
+const $=i=>document.getElementById(i),K='sb_publishable_Q6ucwmpsAd13WWsSqD5Bzw_rfNHjq8h';let id='',auto='';
 const say=(t,c)=>{$('m').textContent=t;$('m').className=c},val=n=>document.querySelector(`[name=${n}]:checked`).value;
-const maj=()=>{const e=val('type')==='enfant';$('fE').hidden=!e;$('fP').hidden=$('fD').hidden=$('opt').hidden=e;const p=e?'nni':val('doc');$('bN').hidden=p!=='nni';$('bA').hidden=p==='nni';$('bQ').hidden=p!=='autre';$('la').textContent=p==='acte'?'Numéro de l’acte de naissance':'Numéro du papier';$('ln').textContent=e?'Nom complet de l’enfant':'Nom complet de la personne';
- const q=({'Père':'du père','Mère':'de la mère','Oncle':'de l’oncle','Tante':'de la tante'})[val('lien')];$('l').textContent=e?'NNI '+q:'NNI de la personne';$('lj').textContent=e?'Nom complet '+q:'Nom de celui ou celle qui justifie son identité';$('optj').hidden=e;if(e!==($('bJ').nextElementSibling===$('bN')))e?$('bN').before($('bJ')):$('m').before($('bJ'))};
+const maj=c=>{if(c?.name==='lien')$('nomp').value=auto='';const e=val('type')==='enfant';$('fE').hidden=!e;$('fP').hidden=$('fD').hidden=$('opt').hidden=e;const p=e?'nni':val('doc');$('bN').hidden=p!=='nni';$('bA').hidden=p==='nni';$('bQ').hidden=p!=='autre';$('la').textContent=p==='acte'?'Numéro de l’acte de naissance':'Numéro du papier';$('ln').textContent=e?'Nom complet de l’enfant':'Nom complet de la personne';
+ const q=({'Père':'du père','Mère':'de la mère','Oncle':'de l’oncle','Tante':'de la tante'})[val('lien')];$('l').textContent=e?'NNI '+q:'NNI de la personne';$('lj').textContent=e?'Nom complet '+q:'Nom de celui ou celle qui justifie son identité';$('optj').hidden=e;$('optn').hidden=!e;const w=$('nom').value.trim().split(/\s+/),a=e&&val('lien')==='Père'&&w.length===3?w[1]+' '+w[2]:'';if(c!==$('nomp')&&(!$('nomp').value||$('nomp').value===auto)){$('nomp').value=auto=a}if(e!==($('bJ').nextElementSibling===$('bN')))e?$('bN').before($('bJ')):$('m').before($('bJ'))};
 maj();
-$('f').oninput=()=>{id='';say('','');maj()};
+$('f').oninput=e=>{id='';say('','');maj(e.target)};
 $('f').onsubmit=async e=>{e.preventDefault();
  const nom=$('nom').value.trim().replace(/\s+/g,' '),nni=$('nni').value.replace(/\D/g,''),t=val('type'),e2=t==='enfant',p=e2?'nni':val('doc'),quoi=$('quoi').value.trim().replace(/\s+/g,' '),num=$('num').value.trim(),nomp=$('nomp').value.trim().replace(/\s+/g,' ');
  if(nom.length<2){say(e2?'Écrivez le nom de l’enfant.':'Écrivez le nom de la personne.','e');return $('nom').focus()}
@@ -47,12 +47,12 @@ $('f').onsubmit=async e=>{e.preventDefault();
  try{const r=await fetch('https://ioamdolgiwtfqircaxgk.supabase.co/rest/v1/recensement_fiches',{method:'POST',headers:{apikey:K,Authorization:'Bearer '+K,'Content-Type':'application/json',Prefer:'return=minimal'},body:JSON.stringify({id,type:t,data:{prenom:nom,manque:[],scans:[],cree:d,maj:d,...(e2?{situation:'Sans papiers',proches:[{lien:val('lien'),nom:nomp,nni,scans:[]}]}:{role:val('role'),garant:nomp,proches:[],...(p==='nni'?{situation:nni?'A ses papiers':'Sans papiers',nni}:{situation:'A un autre papier',nni:'',piece:p==='acte'?'Acte de naissance':quoi,numero:num})})}})});
   if(!r.ok&&r.status!==409){const m=await r.text(),k=(m.match(/recensement_doublon_(\w+)/)||[])[1];
    throw k?'Refusé : '+({nni:'une personne avec ce NNI est déjà recensée.',papier:'cette personne est déjà recensée avec ce papier.',nom:`${nom} est déjà recensé(e).`,enfant:`l’enfant ${nom} est déjà recensé.`})[k]+(k==='nom'||k==='enfant'?' Si c’est quelqu’un d’autre avec le même nom, contactez le 41970894.':''):/quota/.test(m)?'Trop d’envois aujourd’hui. Réessayez demain.':''}
-  $('f').reset();document.querySelector(`[name=type][value=${t}]`).checked=true;maj();id='';say(`C’est enregistré : ${nom}. Vous pouvez continuer.`,'k')}
+  $('f').reset();auto='';document.querySelector(`[name=type][value=${t}]`).checked=true;maj();id='';say(`C’est enregistré : ${nom}. Vous pouvez continuer.`,'k')}
  catch(x){say(typeof x==='string'&&x||'Envoi impossible. Vérifiez internet puis touchez encore Envoyer.',typeof x==='string'&&x.startsWith('Refusé')?'x':'e')}
  $('b').disabled=false;$('b').textContent='Envoyer'};
 
 /* Mise à jour automatique : à chaque ouverture, la page cherche une version plus récente, sans effacer une saisie en cours */
-const V=6;
+const V=7;
 async function neuf(){try{const v=(await(await fetch('version.json?'+Date.now(),{cache:'no-store'})).json()).v;
  if(v>V&&!location.search.includes('v='+v)&&!$('b').disabled&&!['nom','nomp','nni','num','quoi'].some(i=>$(i).value))location.replace(location.pathname+'?v='+v)}catch{}}
 neuf();document.addEventListener('visibilitychange',()=>{if(!document.hidden)neuf()});addEventListener('pageshow',e=>{if(e.persisted)neuf()});
