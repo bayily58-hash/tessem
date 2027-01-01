@@ -15,12 +15,13 @@ button{min-height:58px;border:0;border-radius:10px;background:var(--gold);color:
 .trois label{text-align:center;line-height:1.2;padding:8px 4px}.trois{grid-template-columns:repeat(3,minmax(0,1fr))}.deux{grid-template-columns:repeat(2,minmax(0,1fr));margin:0}.deux label{min-height:62px;font-size:19px}#fN label,#fR .tabs label{font-size:17px;min-height:54px}[hidden]{display:none!important}small{font-weight:400;color:var(--soft);font-size:15px;display:block}
 #off{margin:0 0 18px;font-size:15px;color:var(--soft)}#off.h{background:#ffcf33;color:#10231b;border-radius:10px;padding:12px 14px;font-weight:700}#att{border:2px solid var(--gold);border-radius:10px;padding:14px;margin-bottom:22px;display:grid;gap:10px}#att button{min-height:46px;font-size:16px}#att div{border-top:1px solid var(--line);padding-top:10px;display:grid;gap:8px}#att div p{margin:0;color:var(--red);font-weight:600;font-size:15px}#att .r{display:flex;gap:8px}#att .r button{flex:1;background:var(--bg);color:var(--ink);border:2px solid var(--line)}
 #fam{background:light-dark(#e3eee8,#173a2d);border-radius:10px;padding:14px;display:grid;gap:4px}#fam button{min-height:46px;margin-top:8px;font-size:16px;background:var(--bg);color:var(--ink);border:2px solid var(--main)}
-#m{margin:0;font-weight:700}#m:empty{display:none}#m.e{color:var(--red)}#m.x{background:#b3201f;color:#fff;border-radius:10px;padding:14px}#m.k{background:var(--main);color:#fff;border-radius:10px;padding:14px}.n{color:var(--soft);font-size:14px;margin:26px 0 0}
+#fr{margin:0;background:light-dark(#e3eee8,#173a2d);border-radius:10px;padding:14px}#plus{background:var(--bg);color:var(--ink);border:2px solid var(--main)}#m{margin:0;font-weight:700}#m:empty{display:none}#m.e{color:var(--red)}#m.x{background:#b3201f;color:#fff;border-radius:10px;padding:14px}#m.k{background:var(--main);color:#fff;border-radius:10px;padding:14px}.n{color:var(--soft);font-size:14px;margin:26px 0 0}
 </style></head><body>
 <header><h1>TESSEM IDENTITÉ</h1><p class="sl">UN DROIT, UNE IDENTITÉ, UN AVENIR</p><p>Initiative communautaire d’accompagnement à l’accès aux documents d’identité.</p></header>
 <main><p id="off" role="status" hidden></p><section id="att" aria-label="Fiches en attente" hidden></section><form id="f" novalidate>
 <fieldset><legend>Qui voulez-vous recenser ?</legend><div class="tabs deux" style="margin-top:6px"><label><input type="radio" name="type" value="enfant" checked>Un enfant</label><label><input type="radio" name="type" value="personne">Autre personne</label></div></fieldset>
 <div id="fam" hidden><b>Même famille</b><span id="famT"></span><button type="button" id="famX">Changer de famille</button></div>
+<p id="fr" role="status" hidden></p>
 <label><span id="ln">Nom complet de l’enfant</span><small id="optn">Prénom, prénom du père, nom de famille.</small><input type="text" id="nom" maxlength="120" autocomplete="off" autocapitalize="words"></label>
 <fieldset id="fN"><legend id="lN">Nationalité du père</legend><div class="tabs deux" style="margin-top:6px"><label><input type="radio" name="nat" value="Mauritanien(ne)">Mauritanien(ne)</label><label><input type="radio" name="nat" value="Sénégalais(e)">Sénégalais(e)</label></div></fieldset>
 <fieldset id="fE"><legend>Membre de la famille qui justifie son identité</legend><div class="tabs">
@@ -40,7 +41,7 @@ button{min-height:58px;border:0;border-radius:10px;background:var(--gold);color:
 <div id="fR" hidden><label><span id="rl">Nom complet</span><input type="text" id="rnom" maxlength="120" autocomplete="off" autocapitalize="words"></label>
 <fieldset><legend id="rn">Nationalité</legend><div class="tabs deux" style="margin-top:6px"><label><input type="radio" name="pnat" value="Mauritanien(ne)">Mauritanien(ne)</label><label><input type="radio" name="pnat" value="Sénégalais(e)">Sénégalais(e)</label></div></fieldset>
 <label><span id="rk">NNI</span><small>Laissez vide si vous ne le connaissez pas.</small><input type="text" id="rnni" inputmode="numeric" maxlength="24" autocomplete="off"></label></div>
-<p id="m" role="status"></p><button id="b">Envoyer</button></form>
+<p id="m" role="status"></p><button type="button" id="plus" hidden>Ajouter son frère ou sa sœur</button><button id="b">Envoyer</button></form>
 <p class="n">Envoyez ces informations avec l’accord de la famille. Seul Brahim Mamadou Ly peut les lire. Pour corriger ou effacer : WhatsApp 41970894. Ce n’est pas un service de l’État. Année 2026/2027.</p></main>
 <script>
 const $=i=>document.getElementById(i),K='sb_publishable_Q6ucwmpsAd13WWsSqD5Bzw_rfNHjq8h';let id='',auto='',fam=null,sur='';
@@ -58,12 +59,19 @@ const sansNat=()=>document.querySelectorAll('[name=nat]').forEach(r=>r.checked=f
  if(c?.name==='lien'){$('nomp').value=auto='';sansNat()}const e=val('type')==='enfant';$('fE').hidden=!e;$('fP').hidden=$('fI').hidden=e;const pi=e?'':val('pi');$('fD').hidden=pi!=='Non';$('fQ').hidden=!pi;const ds=pi==='Non'?docs():[],F=e&&fam;$('fam').hidden=!F;if(F)$('famT').textContent=`${fam.lien} : ${fam.nom}, ${fam.nat}, numéro ••••••${fam.nni.slice(-4)}`;$('bN').hidden=!e&&pi!=='Oui'&&!ds.includes(RECU);champs(ds.filter(x=>x!==RECU&&x!==RIEN));$('ln').textContent=F?'Nom complet du frère ou de la sœur':e?'Nom complet de l’enfant':'Nom complet de la personne';
  const pl=val('plien'),rq=QUI[pl],rs=val('pnat').startsWith('S');$('fJ').hidden=pi!=='Non';$('fR').hidden=pi!=='Non'||!rq;$('rl').textContent='Nom complet '+rq;$('rn').textContent='Nationalité '+rq;$('rk').textContent=(rs?'NNI ou numéro de carte ':'NNI ')+rq;$('rnni').inputMode=rs?'text':'numeric';
  const q=QUI[val('lien')];$('lN').textContent='Nationalité '+(e?q:'de la personne');const av=e?$('bN'):$('fI');if($('fN').nextElementSibling!==av)av.before($('fN'));const sn=val('nat').startsWith('S');$('l').textContent=(sn?'NNI ou numéro de carte ':'NNI ')+(e?q:'de la personne');$('nni').inputMode=sn?'text':'numeric';$('nni').placeholder=sn?'Numéro de la carte':'10 chiffres';$('lj').textContent='Nom complet '+q;$('optn').hidden=!e;const w=$('nom').value.trim().split(/\s+/),a=e&&val('lien')==='Père'&&w.length===3?w[1]+' '+w[2]:'';if(c!==$('nomp')&&(!$('nomp').value||$('nomp').value===auto)){$('nomp').value=auto=a}$('fN').hidden=!!F;if(F)$('fE').hidden=$('bJ').hidden=$('bN').hidden=true;else $('bJ').hidden=!e};
+// Après une personne : son frère ou sa sœur. Si elle a une pièce d'identité, c'est elle qui justifie ; sinon, le même proche
+let der=null;const suite=d=>{der=d;$('plus').hidden=!d;$('fr').hidden=true};
+$('plus').onclick=()=>{const D=der;if(!D)return;suite(null);$('f').reset();auto='';id='';
+ const ch=(n,v)=>document.querySelectorAll(`[name=${n}]`).forEach(x=>x.checked=x.value===v),oui=D.pi==='Oui',g=oui?{lien:{'Père de famille':'Frère','Mère de famille':'Sœur'}[D.role]||'',nom:D.prenom,nat:D.nat,nni:D.nni}:D.proches[0];
+ ch('type','personne');ch('role','Autre');ch('nat',D.nat);ch('pi','Non');ch('dem','Carte d’identité');if(g){ch('plien',g.lien);ch('pnat',g.nat);$('rnom').value=g.nom;$('rnni').value=g.nni}
+ maj();say('','');$('fr').hidden=false;$('fr').textContent=`Frère ou sœur de ${D.prenom} : écrivez son nom, puis vérifiez le reste.`+(g?(oui?` C’est ${D.prenom} qui justifie son identité.`+(g.lien?'':' Touchez « Frère » ou « Sœur » dans cette question.'):` ${g.nom} est gardé(e) pour justifier son identité.`):'');
+ $('nom').focus({preventScroll:true});$('fr').scrollIntoView({block:'start'})};
 // Famille gardée après un enfant, le temps que la page reste ouverte : il ne reste que le nom du frère ou de la sœur à écrire
 const garder=f=>{fam=f;try{f?sessionStorage.setItem('famille',JSON.stringify(f)):sessionStorage.removeItem('famille')}catch{}maj()};
 try{const f=JSON.parse(sessionStorage.getItem('famille'));if(f&&f.lien&&f.nom&&f.nat&&okNum(f.nni))fam=f}catch{}
 $('famX').onclick=()=>{sansNat();garder(null);say('','');$('nom').focus()};
 maj();
-$('f').oninput=e=>{id='';sur='';$('b').textContent='Envoyer';say('','');maj(e.target)};
+$('f').oninput=e=>{id='';der=null;$('plus').hidden=true;if(e.target.name==='type')$('fr').hidden=true;sur='';$('b').textContent='Envoyer';say('','');maj(e.target)};
 $('f').onsubmit=async e=>{e.preventDefault();
  const nom=$('nom').value.trim().replace(/\s+/g,' '),t=val('type'),e2=t==='enfant',G=e2&&fam,nni=G?fam.nni:$('nni').value.toUpperCase().replace(/[^0-9A-Z]/g,''),lien=G?fam.lien:val('lien'),nat=G?fam.nat:val('nat'),pi=e2?'':val('pi'),dem=pi?dems().join(', '):'',ds=pi==='Non'?docs():[],recu=e2||pi==='Oui'||ds.includes(RECU),lu=(k,t)=>(document.querySelector(`#bA [data-${k}="${t}"]`)?.value||'').trim().replace(/\s+/g,' '),nomp=G?fam.nom:$('nomp').value.trim().replace(/\s+/g,' '),pl=pi==='Non'?val('plien'):'',pr=QUI[pl]?{lien:pl,nom:$('rnom').value.trim().replace(/\s+/g,' '),nat:val('pnat'),nni:$('rnni').value.toUpperCase().replace(/[^0-9A-Z]/g,''),scans:[]}:null;
  if(nom.length<2){say(e2?'Écrivez le nom de l’enfant.':'Écrivez le nom de la personne.','e');return $('nom').focus()}
@@ -91,8 +99,8 @@ $('f').onsubmit=async e=>{e.preventDefault();
   const garde=r==='net';
   if(garde&&!poser([...file().filter(x=>x.id!==corr),fi])){say('Pas d’internet, et le téléphone refuse de garder la fiche. Ne fermez pas la page et réessayez plus tard.','e');$('b').disabled=false;$('b').textContent='Envoyer';return}
   if(!garde&&corr)poser(file().filter(x=>x.id!==corr));
-  corr='';$('f').reset();auto='';document.querySelector(`[name=type][value=${t}]`).checked=true;id='';sur='';e2?garder({lien,nom:nomp,nat,nni}):maj();
-  say((garde?`Gardé dans ce téléphone : ${nom}. L’envoi se fera avec internet.`:`C’est enregistré : ${nom}.`)+(e2?' Pour son frère ou sa sœur, écrivez seulement le nom.':' Vous pouvez continuer.'),'k');
+  corr='';$('f').reset();auto='';document.querySelector(`[name=type][value=${t}]`).checked=true;id='';sur='';e2?garder({lien,nom:nomp,nat,nni}):maj();suite(e2?null:fi.data);
+  say((garde?`Gardé dans ce téléphone : ${nom}. L’envoi se fera avec internet.`:`C’est enregistré : ${nom}.`)+(e2?' Pour son frère ou sa sœur, écrivez seulement le nom.':' Vous pouvez aussi ajouter son frère ou sa sœur.'),'k');
   if(!garde)vider();
  }else say(r,r.startsWith('Refusé')?'x':'e');
  $('b').disabled=false;$('b').textContent='Envoyer'};
@@ -120,7 +128,7 @@ function montrer(){const L=file(),A=L.filter(x=>!x.refus&&x.id!==corr),X=L.filte
  for(const f of X){const d=el('div','',B);el('b',f.data.prenom,d);el('p',f.refus,d);const r=el('span','',d);r.className='r';bt('Corriger',r,()=>corriger(f));
   const s=bt('Supprimer',r,()=>{if(s.dataset.c)poser(file().filter(x=>x.id!==f.id));else{s.dataset.c=1;s.textContent='Confirmer'}})}}
 function corriger(f){const D=f.data,p=D.proches?.[0],ch=(n,v)=>document.querySelectorAll(`[name=${n}]`).forEach(x=>x.checked=x.value===v);
- garder(null);$('f').reset();auto='';corr=f.id;id='';ch('type',f.type);$('nom').value=D.prenom;
+ garder(null);suite(null);$('f').reset();auto='';corr=f.id;id='';ch('type',f.type);$('nom').value=D.prenom;
  if(f.type==='enfant'){ch('lien',p.lien);ch('nat',p.nat);$('nomp').value=p.nom;$('nni').value=p.nni}
  else{ch('role',D.role);ch('nat',D.nat);ch('pi',D.pi);const dm=D.dem==='Certificats de décès et de mariage'?'Certificat de décès, Certificat de mariage':D.dem;document.querySelectorAll('[name=dem]').forEach(x=>x.checked=dm?dm.split(', ').includes(x.value):x.value==='Rien');const g=p||(D.garant?{lien:'Autre proche',nom:D.garant}:null);ch('plien',g?g.lien:D.pi==='Non'?SEUL:'');ch('pnat',g?.nat);$('rnom').value=g?.nom||'';$('rnni').value=g?.nni||'';$('nni').value=D.nni||'';
   const cs=[...document.querySelectorAll('[name=doc]')],co=t=>cs.some(x=>x.value===t)?t:'Autre papier';cs.forEach(x=>x.checked=D.docs.length?D.docs.some(d=>co(d.t)===x.value):x.value===RIEN&&D.pi==='Non');maj();
@@ -134,7 +142,7 @@ etat();montrer();vider();
 if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').then(()=>navigator.serviceWorker.ready).then(()=>{pret=true;etat();navigator.storage?.persist?.().catch(()=>{})}).catch(()=>{});
 
 /* Mise à jour automatique : à chaque ouverture, la page cherche une version plus récente, sans effacer une saisie en cours */
-const V=19;
+const V=20;
 async function neuf(){try{const v=(await(await fetch('version.json?'+Date.now(),{cache:'no-store'})).json()).v;
  if(v>V&&!location.search.includes('v='+v)&&!$('b').disabled&&![...document.querySelectorAll('#f input[type=text]')].some(i=>i.value))location.replace(location.pathname+'?v='+v)}catch{}}
 neuf();document.addEventListener('visibilitychange',()=>{if(!document.hidden)neuf()});addEventListener('pageshow',e=>{if(e.persisted)neuf()});
