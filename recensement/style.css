@@ -43,3 +43,5 @@ dialog{border:0;padding:0;background:var(--bg);color:var(--ink);width:100%;max-w
 
 .ck input{flex:none}header .t span{flex:none}header .t button{padding-inline:10px;font-size:15px}
 header .t h1{font-size:clamp(19px,5.4vw,34px)}
+
+header .sl{padding-block:8px 0;font-size:14px;line-height:1.4}header .sl b{color:var(--gold)}

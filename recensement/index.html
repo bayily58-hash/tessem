@@ -1,10 +1,10 @@
 <!DOCTYPE html>
 <html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Recensement état civil</title><meta name="description" content="Recenser un enfant sans papiers ou une autre personne."><link rel="icon" href="data:,">
+<title>TESSEM IDENTITÉ</title><meta name="description" content="Un droit, une identité, un avenir. Initiative communautaire d’accompagnement à l’accès aux documents d’identité."><meta property="og:title" content="TESSEM IDENTITÉ"><meta property="og:description" content="Un droit, une identité, un avenir. Initiative communautaire d’accompagnement à l’accès aux documents d’identité."><link rel="icon" href="data:,">
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#fff,#0c1f18);--ink:light-dark(#10231b,#eef5ef);--soft:light-dark(#4d6157,#a9beb2);--line:light-dark(#9fb3a8,#46655a);--main:#00573d;--gold:#ffcf33;--red:light-dark(#b3201f,#ff9c94)}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 "Noto Sans",system-ui,sans-serif}
-header{background:var(--main);color:#fff;border-bottom:5px solid var(--gold);padding:22px 16px}h1{margin:0 auto;max-width:520px;font-size:27px;line-height:1.15}
+header{background:var(--main);color:#fff;border-bottom:5px solid var(--gold);padding:22px 16px}h1,header p{margin:0 auto;max-width:520px}h1{font-size:32px;line-height:1.15}header p{font-size:15px;line-height:1.4}header .sl{color:var(--gold);font-weight:700;margin-block:6px 8px}
 main{max-width:552px;margin:auto;padding:22px 16px 48px}form{display:grid;gap:22px}
 label,legend{font-weight:700;padding:0}input[type=text]{display:block;width:100%;min-height:54px;margin-top:6px;padding:10px 14px;font:inherit;font-size:19px;color:inherit;background:var(--bg);border:2px solid var(--line);border-radius:10px}
 fieldset{border:0;margin:0;padding:0;min-width:0}.tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin-top:6px;border:2px solid var(--main);border-radius:10px;overflow:hidden}
@@ -14,7 +14,7 @@ button{min-height:58px;border:0;border-radius:10px;background:var(--gold);color:
 .trois label{text-align:center;line-height:1.2;padding:8px 4px}.trois{grid-template-columns:repeat(3,minmax(0,1fr))}.deux{grid-template-columns:repeat(2,minmax(0,1fr));margin:0}.deux label{min-height:62px;font-size:19px}[hidden]{display:none!important}small{font-weight:400;color:var(--soft);font-size:15px;display:block}
 #m{margin:0;font-weight:700}#m:empty{display:none}#m.e{color:var(--red)}#m.x{background:#b3201f;color:#fff;border-radius:10px;padding:14px}#m.k{background:var(--main);color:#fff;border-radius:10px;padding:14px}.n{color:var(--soft);font-size:14px;margin:26px 0 0}
 </style></head><body>
-<header><h1>Recensement état civil</h1></header>
+<header><h1>TESSEM IDENTITÉ</h1><p class="sl">UN DROIT, UNE IDENTITÉ, UN AVENIR</p><p>Initiative communautaire d’accompagnement à l’accès aux documents d’identité.</p></header>
 <main><form id="f" novalidate>
 <fieldset><legend>Qui voulez-vous recenser ?</legend><div class="tabs deux" style="margin-top:6px"><label><input type="radio" name="type" value="enfant" checked>Un enfant</label><label><input type="radio" name="type" value="personne">Autre personne</label></div></fieldset>
 <label><span id="ln">Nom complet de l’enfant</span><input type="text" id="nom" maxlength="120" autocomplete="off" autocapitalize="words"></label>
@@ -25,6 +25,7 @@ button{min-height:58px;border:0;border-radius:10px;background:var(--gold);color:
 <fieldset id="fD" hidden><legend>Papier qu’elle possède</legend><div class="tabs trois">
 <label><input type="radio" name="doc" value="nni" checked>NNI</label><label><input type="radio" name="doc" value="acte">Acte de naissance</label><label><input type="radio" name="doc" value="autre">Autre papier</label></div></fieldset>
 <label id="bQ" hidden>Quel papier ?<input type="text" id="quoi" maxlength="80" autocomplete="off" placeholder="Passeport, jugement, carnet…"></label>
+<label id="bJ"><span id="lj">Nom complet du père</span><small id="optj" hidden>Facultatif.</small><input type="text" id="nomp" maxlength="120" autocomplete="off" autocapitalize="words"></label>
 <label id="bN"><span id="l">NNI du père</span><small id="opt" hidden>Laissez vide si elle n’a pas de NNI.</small><input type="text" id="nni" inputmode="numeric" maxlength="14" autocomplete="off" placeholder="10 chiffres"></label>
 <label id="bA" hidden><span id="la">Numéro de l’acte</span><small>Laissez vide si vous ne le connaissez pas.</small><input type="text" id="num" maxlength="40" autocomplete="off"></label>
 <p id="m" role="status"></p><button id="b">Envoyer</button></form>
@@ -33,16 +34,17 @@ button{min-height:58px;border:0;border-radius:10px;background:var(--gold);color:
 const $=i=>document.getElementById(i),K='sb_publishable_Q6ucwmpsAd13WWsSqD5Bzw_rfNHjq8h';let id='';
 const say=(t,c)=>{$('m').textContent=t;$('m').className=c},val=n=>document.querySelector(`[name=${n}]:checked`).value;
 const maj=()=>{const e=val('type')==='enfant';$('fE').hidden=!e;$('fP').hidden=$('fD').hidden=$('opt').hidden=e;const p=e?'nni':val('doc');$('bN').hidden=p!=='nni';$('bA').hidden=p==='nni';$('bQ').hidden=p!=='autre';$('la').textContent=p==='acte'?'Numéro de l’acte de naissance':'Numéro du papier';$('ln').textContent=e?'Nom complet de l’enfant':'Nom complet de la personne';
- $('l').textContent=e?'NNI '+({'Père':'du père','Mère':'de la mère','Oncle':'de l’oncle','Tante':'de la tante'})[val('lien')]:'NNI de la personne'};
+ const q=({'Père':'du père','Mère':'de la mère','Oncle':'de l’oncle','Tante':'de la tante'})[val('lien')];$('l').textContent=e?'NNI '+q:'NNI de la personne';$('lj').textContent=e?'Nom complet '+q:'Nom de celui ou celle qui justifie son identité';$('optj').hidden=e;if(e!==($('bJ').nextElementSibling===$('bN')))e?$('bN').before($('bJ')):$('m').before($('bJ'))};
 maj();
 $('f').oninput=()=>{id='';say('','');maj()};
 $('f').onsubmit=async e=>{e.preventDefault();
- const nom=$('nom').value.trim().replace(/\s+/g,' '),nni=$('nni').value.replace(/\D/g,''),t=val('type'),e2=t==='enfant',p=e2?'nni':val('doc'),quoi=$('quoi').value.trim().replace(/\s+/g,' '),num=$('num').value.trim();
+ const nom=$('nom').value.trim().replace(/\s+/g,' '),nni=$('nni').value.replace(/\D/g,''),t=val('type'),e2=t==='enfant',p=e2?'nni':val('doc'),quoi=$('quoi').value.trim().replace(/\s+/g,' '),num=$('num').value.trim(),nomp=$('nomp').value.trim().replace(/\s+/g,' ');
  if(nom.length<2){say(e2?'Écrivez le nom de l’enfant.':'Écrivez le nom de la personne.','e');return $('nom').focus()}
+ if(e2&&nomp.length<2){say($('lj').textContent.replace('Nom complet','Écrivez le nom complet')+'.','e');return $('nomp').focus()}
  if(p==='autre'&&quoi.length<2){say('Écrivez quel papier elle possède.','e');return $('quoi').focus()}
  if(p==='nni'&&nni.length!==10&&(e2||$('nni').value.trim())){say(`Le NNI doit avoir 10 chiffres. Vous en avez écrit ${nni.length}.`,'e');return $('nni').focus()}
  $('b').disabled=true;$('b').textContent='Envoi…';id||=crypto.randomUUID();const d=new Date().toISOString();
- try{const r=await fetch('https://ioamdolgiwtfqircaxgk.supabase.co/rest/v1/recensement_fiches',{method:'POST',headers:{apikey:K,Authorization:'Bearer '+K,'Content-Type':'application/json',Prefer:'return=minimal'},body:JSON.stringify({id,type:t,data:{prenom:nom,manque:[],scans:[],cree:d,maj:d,...(e2?{situation:'Sans papiers',proches:[{lien:val('lien'),nni,scans:[]}]}:{role:val('role'),proches:[],...(p==='nni'?{situation:nni?'A ses papiers':'Sans papiers',nni}:{situation:'A un autre papier',nni:'',piece:p==='acte'?'Acte de naissance':quoi,numero:num})})}})});
+ try{const r=await fetch('https://ioamdolgiwtfqircaxgk.supabase.co/rest/v1/recensement_fiches',{method:'POST',headers:{apikey:K,Authorization:'Bearer '+K,'Content-Type':'application/json',Prefer:'return=minimal'},body:JSON.stringify({id,type:t,data:{prenom:nom,manque:[],scans:[],cree:d,maj:d,...(e2?{situation:'Sans papiers',proches:[{lien:val('lien'),nom:nomp,nni,scans:[]}]}:{role:val('role'),garant:nomp,proches:[],...(p==='nni'?{situation:nni?'A ses papiers':'Sans papiers',nni}:{situation:'A un autre papier',nni:'',piece:p==='acte'?'Acte de naissance':quoi,numero:num})})}})});
   if(!r.ok&&r.status!==409){const m=await r.text(),k=(m.match(/recensement_doublon_(\w+)/)||[])[1];
    throw k?'Refusé : '+({nni:'une personne avec ce NNI est déjà recensée.',papier:'cette personne est déjà recensée avec ce papier.',nom:`${nom} est déjà recensé(e).`,enfant:`l’enfant ${nom} est déjà recensé.`})[k]+(k==='nom'||k==='enfant'?' Si c’est quelqu’un d’autre avec le même nom, contactez le 41970894.':''):/quota/.test(m)?'Trop d’envois aujourd’hui. Réessayez demain.':''}
   $('f').reset();document.querySelector(`[name=type][value=${t}]`).checked=true;maj();id='';say(`C’est enregistré : ${nom}. Vous pouvez continuer.`,'k')}
@@ -50,8 +52,8 @@ $('f').onsubmit=async e=>{e.preventDefault();
  $('b').disabled=false;$('b').textContent='Envoyer'};
 
 /* Mise à jour automatique : à chaque ouverture, la page cherche une version plus récente, sans effacer une saisie en cours */
-const V=5;
+const V=6;
 async function neuf(){try{const v=(await(await fetch('version.json?'+Date.now(),{cache:'no-store'})).json()).v;
- if(v>V&&!location.search.includes('v='+v)&&!$('b').disabled&&!['nom','nni','num','quoi'].some(i=>$(i).value))location.replace(location.pathname+'?v='+v)}catch{}}
+ if(v>V&&!location.search.includes('v='+v)&&!$('b').disabled&&!['nom','nomp','nni','num','quoi'].some(i=>$(i).value))location.replace(location.pathname+'?v='+v)}catch{}}
 neuf();document.addEventListener('visibilitychange',()=>{if(!document.hidden)neuf()});addEventListener('pageshow',e=>{if(e.persisted)neuf()});
 </script></body></html>
