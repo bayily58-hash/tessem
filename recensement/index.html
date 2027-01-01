@@ -28,8 +28,8 @@ button{min-height:58px;border:0;border-radius:10px;background:var(--gold);color:
 <fieldset id="fP" hidden><legend>Cette personne est</legend><div class="tabs trois">
 <label><input type="radio" name="role" value="Père de famille" checked>Père</label><label><input type="radio" name="role" value="Mère de famille">Mère</label><label><input type="radio" name="role" value="Autre">Autre</label></div></fieldset>
 <fieldset id="fI" hidden><legend>A-t-elle une pièce d’identité ?</legend><small>Carte d’identité ou passeport. Un reçu n’est pas une pièce d’identité.</small><div class="tabs deux" style="margin-top:6px"><label><input type="radio" name="pi" value="Oui">Oui</label><label><input type="radio" name="pi" value="Non">Non</label></div></fieldset>
-<fieldset id="fQ" hidden><legend>Document qu’elle demande</legend><div class="docs">
-<label><input type="radio" name="dem" value="Certificat de décès">Certificat de décès</label><label><input type="radio" name="dem" value="Certificat de mariage">Certificat de mariage</label><label><input type="radio" name="dem" value="Certificats de décès et de mariage">Les deux</label><label><input type="radio" name="dem" value="Rien">Rien</label></div></fieldset>
+<fieldset id="fQ" hidden><legend>Documents qu’elle demande</legend><small>Touchez un ou plusieurs documents.</small><div class="docs">
+<label><input type="checkbox" name="dem" value="Carte d’identité">Carte d’identité</label><label><input type="checkbox" name="dem" value="Certificat de décès">Certificat de décès</label><label><input type="checkbox" name="dem" value="Certificat de mariage">Certificat de mariage</label><label><input type="checkbox" name="dem" value="Rien">Rien</label></div></fieldset>
 <fieldset id="fD" hidden><legend>Documents pour la justification</legend><small>Touchez un ou plusieurs documents.</small><div class="docs">
 <label><input type="checkbox" name="doc" value="Reçu (NNI)">Reçu (NNI)</label><label><input type="checkbox" name="doc" value="Certificat de décès">Certificat de décès</label><label><input type="checkbox" name="doc" value="Acte de naissance">Acte de naissance</label><label><input type="checkbox" name="doc" value="Certificat de mariage">Certificat de mariage</label><label><input type="checkbox" name="doc" value="Certificat de naissance">Certificat de naissance</label><label><input type="checkbox" name="doc" value="Autre papier">Autre papier</label><label><input type="checkbox" name="doc" value="Aucun document">Aucun document</label></div></fieldset>
 <label id="bJ"><span id="lj">Nom complet du père</span><small id="optj" hidden>Facultatif.</small><input type="text" id="nomp" maxlength="120" autocomplete="off" autocapitalize="words"></label>
@@ -44,9 +44,12 @@ const say=(t,c)=>{$('m').textContent=t;$('m').className=c},val=n=>document.query
 const champs=L=>{const B=$('bA');B.hidden=!L.length;for(const x of[...B.children])if(!L.includes(x.dataset.t))x.remove();
  const add=(t,l,h,k)=>{const b=document.createElement('label'),i=document.createElement('input');b.dataset.t=t;b.textContent=l;if(h){const m=document.createElement('small');m.textContent=h;b.append(m)}i.type='text';i.maxLength=80;i.autocomplete='off';i.dataset[k]=t;b.append(i);B.append(b)};
  for(const t of L)if(![...B.children].some(x=>x.dataset.t===t)){if(t==='Autre papier')add(t,'Quel papier ?','Passeport, jugement, carnet…','nom');add(t,t==='Autre papier'?'Numéro de ce papier':'Numéro : '+t.toLowerCase(),'Laissez vide si vous ne le connaissez pas.','num')}};
-const sansNat=()=>document.querySelectorAll('[name=nat]').forEach(r=>r.checked=false),okNum=x=>/^(\d{10}|[0-9A-Z]{13,17})$/.test(x),docs=()=>[...document.querySelectorAll('[name=doc]:checked')].map(x=>x.value),RECU='Reçu (NNI)',RIEN='Aucun document',maj=c=>{
+const sansNat=()=>document.querySelectorAll('[name=nat]').forEach(r=>r.checked=false),okNum=x=>/^(\d{10}|[0-9A-Z]{13,17})$/.test(x),docs=()=>[...document.querySelectorAll('[name=doc]:checked')].map(x=>x.value),RECU='Reçu (NNI)',RIEN='Aucun document',dems=()=>[...document.querySelectorAll('[name=dem]:checked')].map(x=>x.value),maj=c=>{
+ if(c?.name==='dem'&&c.checked)document.querySelectorAll('[name=dem]').forEach(x=>{if(x!==c&&(c.value==='Rien'||x.value==='Rien'))x.checked=false});
+ // Sans pièce d'identité, la carte est proposée d'avance ; on peut l'enlever
+ if(c?.name==='pi')document.querySelectorAll('[name=dem]').forEach(x=>x.checked=c.value==='Non'&&x.value==='Carte d’identité');
  if(c?.name==='doc'&&c.checked)document.querySelectorAll('[name=doc]').forEach(x=>{if(x!==c&&(c.value===RIEN||x.value===RIEN))x.checked=false});
- if(c?.name==='lien'){$('nomp').value=auto='';sansNat()}const e=val('type')==='enfant';$('fE').hidden=!e;$('fP').hidden=$('fI').hidden=e;const pi=e?'':val('pi');$('fD').hidden=pi!=='Non';$('fQ').hidden=pi!=='Oui';const ds=pi==='Non'?docs():[],F=e&&fam;$('fam').hidden=!F;if(F)$('famT').textContent=`${fam.lien} : ${fam.nom}, ${fam.nat}, numéro ••••••${fam.nni.slice(-4)}`;$('bN').hidden=!e&&pi!=='Oui'&&!ds.includes(RECU);champs(ds.filter(x=>x!==RECU&&x!==RIEN));$('ln').textContent=F?'Nom complet du frère ou de la sœur':e?'Nom complet de l’enfant':'Nom complet de la personne';
+ if(c?.name==='lien'){$('nomp').value=auto='';sansNat()}const e=val('type')==='enfant';$('fE').hidden=!e;$('fP').hidden=$('fI').hidden=e;const pi=e?'':val('pi');$('fD').hidden=pi!=='Non';$('fQ').hidden=!pi;const ds=pi==='Non'?docs():[],F=e&&fam;$('fam').hidden=!F;if(F)$('famT').textContent=`${fam.lien} : ${fam.nom}, ${fam.nat}, numéro ••••••${fam.nni.slice(-4)}`;$('bN').hidden=!e&&pi!=='Oui'&&!ds.includes(RECU);champs(ds.filter(x=>x!==RECU&&x!==RIEN));$('ln').textContent=F?'Nom complet du frère ou de la sœur':e?'Nom complet de l’enfant':'Nom complet de la personne';
  const q=({'Père':'du père','Mère':'de la mère','Oncle':'de l’oncle','Tante':'de la tante'})[val('lien')];$('lN').textContent='Nationalité '+(e?q:'de la personne');const av=e?$('bN'):$('fI');if($('fN').nextElementSibling!==av)av.before($('fN'));const sn=val('nat').startsWith('S');$('l').textContent=(sn?'NNI ou numéro de carte ':'NNI ')+(e?q:'de la personne');$('nni').inputMode=sn?'text':'numeric';$('nni').placeholder=sn?'Numéro de la carte':'10 chiffres';$('lj').textContent=e?'Nom complet '+q:'Nom de celui ou celle qui justifie son identité';$('optj').hidden=e;$('optn').hidden=!e;const w=$('nom').value.trim().split(/\s+/),a=e&&val('lien')==='Père'&&w.length===3?w[1]+' '+w[2]:'';if(c!==$('nomp')&&(!$('nomp').value||$('nomp').value===auto)){$('nomp').value=auto=a}if(e!==($('bJ').nextElementSibling===$('bN')))e?$('bN').before($('bJ')):$('m').before($('bJ'));$('fN').hidden=!!F;if(F)$('fE').hidden=$('bJ').hidden=$('bN').hidden=true;else $('bJ').hidden=false};
 // Famille gardée après un enfant, le temps que la page reste ouverte : il ne reste que le nom du frère ou de la sœur à écrire
 const garder=f=>{fam=f;try{f?sessionStorage.setItem('famille',JSON.stringify(f)):sessionStorage.removeItem('famille')}catch{}maj()};
@@ -55,12 +58,12 @@ $('famX').onclick=()=>{sansNat();garder(null);say('','');$('nom').focus()};
 maj();
 $('f').oninput=e=>{id='';sur='';$('b').textContent='Envoyer';say('','');maj(e.target)};
 $('f').onsubmit=async e=>{e.preventDefault();
- const nom=$('nom').value.trim().replace(/\s+/g,' '),t=val('type'),e2=t==='enfant',G=e2&&fam,nni=G?fam.nni:$('nni').value.toUpperCase().replace(/[^0-9A-Z]/g,''),lien=G?fam.lien:val('lien'),nat=G?fam.nat:val('nat'),pi=e2?'':val('pi'),dem=pi==='Oui'?val('dem'):'',ds=pi==='Non'?docs():[],recu=e2||pi==='Oui'||ds.includes(RECU),lu=(k,t)=>(document.querySelector(`#bA [data-${k}="${t}"]`)?.value||'').trim().replace(/\s+/g,' '),nomp=G?fam.nom:$('nomp').value.trim().replace(/\s+/g,' ');
+ const nom=$('nom').value.trim().replace(/\s+/g,' '),t=val('type'),e2=t==='enfant',G=e2&&fam,nni=G?fam.nni:$('nni').value.toUpperCase().replace(/[^0-9A-Z]/g,''),lien=G?fam.lien:val('lien'),nat=G?fam.nat:val('nat'),pi=e2?'':val('pi'),dem=pi?dems().join(', '):'',ds=pi==='Non'?docs():[],recu=e2||pi==='Oui'||ds.includes(RECU),lu=(k,t)=>(document.querySelector(`#bA [data-${k}="${t}"]`)?.value||'').trim().replace(/\s+/g,' '),nomp=G?fam.nom:$('nomp').value.trim().replace(/\s+/g,' ');
  if(nom.length<2){say(e2?'Écrivez le nom de l’enfant.':'Écrivez le nom de la personne.','e');return $('nom').focus()}
  if(e2&&nomp.length<2){say($('lj').textContent.replace('Nom complet','Écrivez le nom complet')+'.','e');return $('nomp').focus()}
  if(!nat){say($('lN').textContent+' : choisissez mauritanienne ou sénégalaise.','e');$('fN').scrollIntoView({block:'center'});return}
  if(!e2&&!pi){say('Dites si elle a une pièce d’identité : oui ou non.','e');$('fI').scrollIntoView({block:'center'});return}
- if(pi==='Oui'&&!dem){say('Choisissez le document qu’elle demande, ou « Rien ».','e');$('fQ').scrollIntoView({block:'center'});return}
+ if(pi&&!dem){say('Choisissez au moins un document qu’elle demande, ou « Rien ».','e');$('fQ').scrollIntoView({block:'center'});return}
  if(pi==='Non'&&!ds.length){say('Touchez au moins un document, ou « Aucun document ».','e');$('fD').scrollIntoView({block:'center'});return}
  if(ds.includes('Autre papier')&&lu('nom','Autre papier').length<2){say('Écrivez quel papier elle possède.','e');return document.querySelector('#bA [data-nom]').focus()}
  if(recu&&!okNum(nni)){say(`Numéro incorrect (${nni.length} caractères). NNI mauritanien : 10 chiffres. Carte sénégalaise : 13 à 17 caractères.`,'e');return $('nni').focus()}
@@ -106,7 +109,7 @@ function montrer(){const L=file(),A=L.filter(x=>!x.refus&&x.id!==corr),X=L.filte
 function corriger(f){const D=f.data,p=D.proches?.[0],ch=(n,v)=>document.querySelectorAll(`[name=${n}]`).forEach(x=>x.checked=x.value===v);
  garder(null);$('f').reset();auto='';corr=f.id;id='';ch('type',f.type);$('nom').value=D.prenom;
  if(f.type==='enfant'){ch('lien',p.lien);ch('nat',p.nat);$('nomp').value=p.nom;$('nni').value=p.nni}
- else{ch('role',D.role);ch('nat',D.nat);ch('pi',D.pi);ch('dem',D.pi==='Oui'?D.dem||'Rien':'');$('nomp').value=D.garant||'';$('nni').value=D.nni||'';
+ else{ch('role',D.role);ch('nat',D.nat);ch('pi',D.pi);const dm=D.dem==='Certificats de décès et de mariage'?'Certificat de décès, Certificat de mariage':D.dem;document.querySelectorAll('[name=dem]').forEach(x=>x.checked=dm?dm.split(', ').includes(x.value):x.value==='Rien');$('nomp').value=D.garant||'';$('nni').value=D.nni||'';
   const cs=[...document.querySelectorAll('[name=doc]')],co=t=>cs.some(x=>x.value===t)?t:'Autre papier';cs.forEach(x=>x.checked=D.docs.length?D.docs.some(d=>co(d.t)===x.value):x.value===RIEN&&D.pi==='Non');maj();
   for(const d of D.docs){const c=co(d.t),n=document.querySelector(`#bA [data-num="${c}"]`),q=document.querySelector('#bA [data-nom]');if(n)n.value=d.n;if(c==='Autre papier'&&q)q.value=d.t}}
  maj();montrer();say('Corrigez la fiche puis touchez « Envoyer ».','e');$('nom').scrollIntoView({block:'center'})}
@@ -118,7 +121,7 @@ etat();montrer();vider();
 if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').then(()=>navigator.serviceWorker.ready).then(()=>{pret=true;etat();navigator.storage?.persist?.().catch(()=>{})}).catch(()=>{});
 
 /* Mise à jour automatique : à chaque ouverture, la page cherche une version plus récente, sans effacer une saisie en cours */
-const V=16;
+const V=17;
 async function neuf(){try{const v=(await(await fetch('version.json?'+Date.now(),{cache:'no-store'})).json()).v;
  if(v>V&&!location.search.includes('v='+v)&&!$('b').disabled&&![...document.querySelectorAll('#f input[type=text]')].some(i=>i.value))location.replace(location.pathname+'?v='+v)}catch{}}
 neuf();document.addEventListener('visibilitychange',()=>{if(!document.hidden)neuf()});addEventListener('pageshow',e=>{if(e.persisted)neuf()});
