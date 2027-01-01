@@ -241,7 +241,11 @@ let ses=null;
 const store=v=>{ses=v;try{v?localStorage.setItem(SK,JSON.stringify(v)):localStorage.removeItem(SK)}catch{}};
 async function auth(kind,body){const r=await fetch(`${U}/auth/v1/token?grant_type=${kind}`,{method:'POST',headers:{apikey:K,'Content-Type':'application/json'},body:JSON.stringify(body)});
  if(!r.ok)throw{code:r.status<500?'refus':'net'};const d=await r.json();store({at:d.access_token,rt:d.refresh_token,exp:Date.now()+(d.expires_in-60)*1000})}
-let ren=null;const token=async()=>{if(!ses)return K;if(Date.now()>ses.exp)await(ren||=auth('refresh_token',{refresh_token:ses.rt}).finally(()=>ren=null));return ses.at};
+// Deux onglets ouverts partagent la même session : un seul la renouvelle, l'autre reprend le résultat
+const relire=()=>{try{const v=JSON.parse(localStorage.getItem(SK));if(v?.at)ses=v}catch{}};
+const renouveler=async()=>{const f=async()=>{relire();if(Date.now()<=ses.exp)return;const rt=ses.rt;try{await auth('refresh_token',{refresh_token:rt})}catch(e){relire();if(ses?.rt===rt||Date.now()>ses.exp)throw e}};
+ return navigator.locks?navigator.locks.request('recensement_session',f):f()};
+let ren=null;const token=async()=>{if(!ses)return K;if(Date.now()>ses.exp)await(ren||=renouveler().finally(()=>ren=null));return ses.at};
 async function api(path,o={}){const t=await token(),r=await fetch(U+path,{...o,headers:{apikey:K,Authorization:'Bearer '+t,...(typeof o.body==='string'?{'Content-Type':'application/json'}:{}),...o.headers}});
  if(!r.ok){const m=await r.text();throw{code:/recensement_quota/.test(m)?'plein':r.status===401||r.status===403?'refus':'net',status:r.status,m}}return r}
 
@@ -314,20 +318,35 @@ if(PUB){
  // Vérification du lecteur avec une carte fictive : ajouter #essai à l'adresse
  if(location.hash==='#essai'){const c=document.createElement('canvas');c.width=1000;c.height=620;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,1000,620);x.fillStyle='#000';x.font='34px Arial';["CARTE NATIONALE D'IDENTITÉ",'Nom : EXEMPLE','Prénom : AMADOU','Date de naissance : 05/03/1980','Lieu de naissance : KAEDI','Sexe : M','NNI : 0123456789'].forEach((t,i)=>x.fillText(t,60,80+i*75));open(blank('personne'));c.toBlob(b=>importer([b],-1))}
 }else{
- const vue=on=>{$('login').hidden=on;$('app').hidden=!on};
+ const vue=on=>{$('login').hidden=on;$('app').hidden=!on;$('neufMdp').hidden=true};
+ const montre=(b,...I)=>b.onclick=()=>{const v=I[0].type==='password';I.forEach(i=>i.type=v?'text':'password');b.textContent=v?'Cacher':'Afficher'};
+ montre($('lV'),$('lP'));montre($('nV'),$('nA'),$('nB'));
+ // Mot de passe oublié : le lien reçu par e-mail ramène ici, ou son adresse est collée dans la case
+ let cle='';
+ const lien=t=>{const h=new URLSearchParams((t.split('#')[1]||'').trim());if(h.get('type')==='recovery'&&h.get('access_token')){cle=h.get('access_token');$('login').hidden=$('app').hidden=true;$('neufMdp').hidden=false;$('nE').textContent='';return true}
+  if(h.get('error')||h.get('error_code')){$('lE').textContent='Ce lien a expiré ou a déjà servi. Demandez-en un nouveau.'}return false};
+ $('lO').onclick=async()=>{const m=$('lM').value.trim(),b=$('lO');if(!$('lM').checkValidity()||!m){$('lE').textContent='Écrivez d’abord votre adresse e-mail.';return $('lM').focus()}
+  b.disabled=true;$('lE').textContent='';try{const r=await fetch(`${U}/auth/v1/recover?redirect_to=${encodeURIComponent(location.origin+location.pathname)}`,{method:'POST',headers:{apikey:K,'Content-Type':'application/json'},body:JSON.stringify({email:m})});
+   if(!r.ok)throw r.status;$('oubli').hidden=false}catch(x){$('lE').textContent=x===429?'Trop de demandes. Attendez une heure puis réessayez.':'L’e-mail n’a pas pu partir. Vérifiez internet puis réessayez.'}b.disabled=false};
+ $('lC').oninput=()=>{const v=$('lC').value;if(v.includes('#')){const ok=lien(v);$('lC').value='';if(!ok&&!$('lE').textContent)$('lE').textContent='Cette adresse n’est pas la bonne. Copiez toute l’adresse de la page ouverte depuis l’e-mail.'}};
+ $('neufMdp').onsubmit=async e=>{e.preventDefault();const a=$('nA').value,E=t=>$('nE').textContent=t;if(a.length<8)return E('Choisissez au moins 8 caractères.');if(a!==$('nB').value)return E('Les deux mots de passe sont différents.');
+  $('nO').disabled=true;E('');try{const r=await fetch(U+'/auth/v1/user',{method:'PUT',headers:{apikey:K,Authorization:'Bearer '+cle,'Content-Type':'application/json'},body:JSON.stringify({password:a})});const d=await r.json().catch(()=>({}));
+   if(!r.ok)E(d.error_code==='same_password'?'C’est déjà votre mot de passe actuel. Vous pouvez vous connecter avec.':d.error_code==='weak_password'?'Mot de passe trop simple. Ajoutez des chiffres et des lettres.':r.status===401||r.status===403?'Ce lien a expiré. Demandez-en un nouveau.':'Le changement a échoué. Réessayez.');
+   else{cle='';$('nA').value=$('nB').value='';await auth('password',{email:d.email,password:a});await entrer()}}catch{E('Connexion impossible. Vérifiez internet.')}$('nO').disabled=false};
  async function charger(){try{const R=[];for(let o=0;;o+=1000){const p=await(await api(`${T}?select=id,type,data,cree_le&order=cree_le.desc,id&limit=1000&offset=${o}`)).json();R.push(...p);if(p.length<1000)break}
-   rows=R.filter(r=>SIT[r.type]).map(clean);loaded=true;draw();if($('msg').textContent===errT())say()}catch(e){if(e.code==='refus'){store(null);loaded=false;vue(false)}else say(errT())}}
+   rows=R.filter(r=>SIT[r.type]).map(clean);loaded=true;draw();if($('msg').textContent===errT())say()}catch(e){if(e.code==='refus'){store(null);loaded=false;vue(false);$('lE').textContent='Votre session est terminée. Connectez-vous de nouveau.'}else say(errT())}}
  globalThis.charger=charger;
  const entrer=async()=>{vue(true);await charger();if(ses)api('/rest/v1/recensement_reglages?select=data').then(r=>r.json()).then(d=>{if(d[0])set={...DEF,...d[0].data}}).catch(()=>{})};
- $('login').onsubmit=async e=>{e.preventDefault();$('lB').disabled=true;$('lE').textContent='';try{await auth('password',{email:$('lM').value.trim(),password:$('lP').value});$('lP').value='';await entrer()}catch(x){$('lE').textContent=x?.code==='refus'?'E-mail ou mot de passe incorrect.':'Connexion impossible. Vérifiez internet.'}$('lB').disabled=false};
+ $('login').onsubmit=async e=>{e.preventDefault();$('lB').disabled=true;$('lE').textContent='';try{await auth('password',{email:$('lM').value.trim(),password:$('lP').value});$('lP').value='';await entrer()}catch(x){$('lE').textContent=x?.code==='refus'?'E-mail ou mot de passe incorrect. Touchez « Afficher » pour vérifier, ou « Mot de passe oublié ? ».':'Connexion impossible. Vérifiez internet.'}$('lB').disabled=false};
  $('bOut').onclick=()=>{store(null);location.reload()};
  setInterval(()=>{if(ses&&!document.hidden&&!dr&&!document.querySelector('dialog[open]'))charger()},60000);
  // Mise à jour automatique de la page privée, sauf si une fiche ou une fenêtre est ouverte
  const V=+(document.querySelector('script[src*="app.js?v="]')?.src.split('v=')[1]||0);
- const neuf=async()=>{try{const v=(await(await fetch('version.json?'+Date.now(),{cache:'no-store'})).json()).v;if(v>V&&!location.search.includes('v='+v)&&!dr&&!document.querySelector('dialog[open]')&&!$('lP').value)location.replace(location.pathname+'?v='+v)}catch{}};
+ const neuf=async()=>{try{const v=(await(await fetch('version.json?'+Date.now(),{cache:'no-store'})).json()).v;if(v>V&&!location.search.includes('v='+v)&&!dr&&!document.querySelector('dialog[open]')&&!$('lP').value&&$('neufMdp').hidden&&$('oubli').hidden)location.replace(location.pathname+'?v='+v)}catch{}};
  neuf();document.addEventListener('visibilitychange',()=>{if(!document.hidden)neuf()});addEventListener('pageshow',e=>{if(e.persisted)neuf()});
  try{ses=JSON.parse(localStorage.getItem(SK))}catch{}
- ses?entrer():vue(false);
+ const h0=location.hash;if(/access_token|error/.test(h0))history.replaceState(null,'',location.pathname+location.search);
+ if(!lien(h0))ses&&!$('lE').textContent?entrer():vue(false);
 }
 
 }

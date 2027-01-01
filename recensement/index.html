@@ -118,7 +118,7 @@ etat();montrer();vider();
 if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').then(()=>navigator.serviceWorker.ready).then(()=>{pret=true;etat();navigator.storage?.persist?.().catch(()=>{})}).catch(()=>{});
 
 /* Mise à jour automatique : à chaque ouverture, la page cherche une version plus récente, sans effacer une saisie en cours */
-const V=15;
+const V=16;
 async function neuf(){try{const v=(await(await fetch('version.json?'+Date.now(),{cache:'no-store'})).json()).v;
  if(v>V&&!location.search.includes('v='+v)&&!$('b').disabled&&![...document.querySelectorAll('#f input[type=text]')].some(i=>i.value))location.replace(location.pathname+'?v='+v)}catch{}}
 neuf();document.addEventListener('visibilitychange',()=>{if(!document.hidden)neuf()});addEventListener('pageshow',e=>{if(e.persisted)neuf()});

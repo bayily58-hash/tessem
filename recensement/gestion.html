@@ -2,12 +2,17 @@
 <html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>TESSEM IDENTITÉ, gestion</title><meta name="robots" content="noindex"><link rel="icon" href="data:,">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;600;700&family=Noto+Sans+Arabic:wght@400;700&display=swap">
-<link rel="stylesheet" href="style.css?v=15"></head>
+<link rel="stylesheet" href="style.css?v=16"></head>
 <body data-mode="gestion">
 <form id="login" class="w" hidden><h1>TESSEM IDENTITÉ</h1><p><b>UN DROIT, UNE IDENTITÉ, UN AVENIR</b><br>Initiative communautaire d’accompagnement à l’accès aux documents d’identité.</p><p class="note">Réservé à Brahim Mamadou Ly. Utilisez votre compte BM.LySVT.</p>
 <label class="f">Adresse e-mail<input id="lM" type="email" autocomplete="username" required></label>
 <label class="f">Mot de passe<input id="lP" type="password" autocomplete="current-password" required></label>
-<p id="lE" role="alert" class="no"></p><button class="p" id="lB">Se connecter</button></form>
+<button type="button" id="lV">Afficher</button>
+<p id="lE" role="alert" class="no"></p><button class="p" id="lB">Se connecter</button><button type="button" id="lO">Mot de passe oublié ?</button>
+<div id="oubli" hidden style="display:grid;gap:10px"><p><b>E-mail demandé.</b> Si cette adresse a un compte, un message arrive dans quelques minutes. Regardez aussi dans les courriers indésirables, puis touchez le lien qu’il contient.</p><label class="f">Si une page d’erreur s’ouvre, copiez toute son adresse et collez-la ici<input id="lC" type="text" autocomplete="off" placeholder="http://…"></label></div></form>
+<form id="neufMdp" class="w" hidden style="max-width:420px;margin:32px auto;display:grid;gap:14px"><h1>Nouveau mot de passe</h1><p class="note">Il servira aussi pour BM.LySVT, car c’est le même compte.</p>
+<label class="f">Nouveau mot de passe<input id="nA" type="password" autocomplete="new-password" required></label><label class="f">Encore une fois<input id="nB" type="password" autocomplete="new-password" required></label><button type="button" id="nV">Afficher</button>
+<p id="nE" role="alert" class="no"></p><button class="p" id="nO">Enregistrer et me connecter</button></form>
 <div id="app" hidden><header><div class="w"><div class="t"><h1>TESSEM IDENTITÉ</h1><span style="display:flex;gap:8px"><button id="bSet">Réglages</button><button id="bOut">Quitter</button></span></div>
 <p class="sl"><b>UN DROIT, UNE IDENTITÉ, UN AVENIR</b><br>Initiative communautaire d’accompagnement à l’accès aux documents d’identité.</p><div id="nums"></div>
 <nav role="tablist"><button role="tab" data-tab="enfant" aria-selected="true">Enfants</button><button role="tab" data-tab="personne" aria-selected="false">Personnes</button></nav></div></header><main class="w"><p id="msg" role="status" hidden></p>
@@ -30,4 +35,4 @@
 <p id="sE" class="note" role="status"></p><button class="p" id="sOk">Enregistrer les réglages</button></div></dialog>
 
 
-<script src="app.js?v=15"></script></body></html>
+<script src="app.js?v=16"></script></body></html>
