@@ -13,11 +13,12 @@ fieldset{border:0;margin:0;padding:0;min-width:0}.tabs{display:grid;grid-templat
 button{min-height:58px;border:0;border-radius:10px;background:var(--gold);color:#10231b;font:inherit;font-size:19px;font-weight:700;cursor:pointer}button:disabled{opacity:.6}
 .docs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:8px}.docs label{position:relative;display:grid;place-items:center;text-align:center;line-height:1.2;min-height:56px;padding:8px;border:2px solid var(--main);border-radius:10px;cursor:pointer}#fD .docs label:last-child{grid-column:1/-1}.docs input{position:absolute;opacity:0}.docs label:has(:checked){background:var(--main);color:#fff}.docs label:has(:focus-visible){outline:3px solid var(--gold)}#bA{display:grid;gap:22px}
 .trois label{text-align:center;line-height:1.2;padding:8px 4px}.trois{grid-template-columns:repeat(3,minmax(0,1fr))}.deux{grid-template-columns:repeat(2,minmax(0,1fr));margin:0}.deux label{min-height:62px;font-size:19px}#fN label{font-size:17px;min-height:54px}[hidden]{display:none!important}small{font-weight:400;color:var(--soft);font-size:15px;display:block}
+#off{margin:0 0 18px;font-size:15px;color:var(--soft)}#off.h{background:#ffcf33;color:#10231b;border-radius:10px;padding:12px 14px;font-weight:700}#att{border:2px solid var(--gold);border-radius:10px;padding:14px;margin-bottom:22px;display:grid;gap:10px}#att button{min-height:46px;font-size:16px}#att div{border-top:1px solid var(--line);padding-top:10px;display:grid;gap:8px}#att div p{margin:0;color:var(--red);font-weight:600;font-size:15px}#att .r{display:flex;gap:8px}#att .r button{flex:1;background:var(--bg);color:var(--ink);border:2px solid var(--line)}
 #fam{background:light-dark(#e3eee8,#173a2d);border-radius:10px;padding:14px;display:grid;gap:4px}#fam button{min-height:46px;margin-top:8px;font-size:16px;background:var(--bg);color:var(--ink);border:2px solid var(--main)}
 #m{margin:0;font-weight:700}#m:empty{display:none}#m.e{color:var(--red)}#m.x{background:#b3201f;color:#fff;border-radius:10px;padding:14px}#m.k{background:var(--main);color:#fff;border-radius:10px;padding:14px}.n{color:var(--soft);font-size:14px;margin:26px 0 0}
 </style></head><body>
 <header><h1>TESSEM IDENTITÉ</h1><p class="sl">UN DROIT, UNE IDENTITÉ, UN AVENIR</p><p>Initiative communautaire d’accompagnement à l’accès aux documents d’identité.</p></header>
-<main><form id="f" novalidate>
+<main><p id="off" role="status" hidden></p><section id="att" aria-label="Fiches en attente" hidden></section><form id="f" novalidate>
 <fieldset><legend>Qui voulez-vous recenser ?</legend><div class="tabs deux" style="margin-top:6px"><label><input type="radio" name="type" value="enfant" checked>Un enfant</label><label><input type="radio" name="type" value="personne">Autre personne</label></div></fieldset>
 <div id="fam" hidden><b>Même famille</b><span id="famT"></span><button type="button" id="famX">Changer de famille</button></div>
 <label><span id="ln">Nom complet de l’enfant</span><small id="optn">Prénom, prénom du père, nom de famille.</small><input type="text" id="nom" maxlength="120" autocomplete="off" autocapitalize="words"></label>
@@ -65,16 +66,59 @@ $('f').onsubmit=async e=>{e.preventDefault();
  if(recu&&!okNum(nni)){say(`Numéro incorrect (${nni.length} caractères). NNI mauritanien : 10 chiffres. Carte sénégalaise : 13 à 17 caractères.`,'e');return $('nni').focus()}
  if(G&&lien==='Père'){const c=x=>x.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,''),w=c(nom).split(' '),q=c(nomp).split(' ');
   if(sur!==nom&&w.length===3&&(w[1]!==q[0]||w[2]!==q[q.length-1])){sur=nom;$('b').textContent='Oui, même père : envoyer';return say(`Vérifiez : le père gardé est ${nomp}. Est-ce aussi le père de ${nom} ? Sinon, touchez « Changer de famille ».`,'e')}}
- $('b').disabled=true;$('b').textContent='Envoi…';id||=crypto.randomUUID();const d=new Date().toISOString();
- try{const r=await fetch('https://ioamdolgiwtfqircaxgk.supabase.co/rest/v1/recensement_fiches',{method:'POST',headers:{apikey:K,Authorization:'Bearer '+K,'Content-Type':'application/json',Prefer:'return=minimal'},body:JSON.stringify({id,type:t,data:{prenom:nom,manque:[],scans:[],cree:d,maj:d,...(e2?{situation:'Sans papiers',proches:[{lien,nom:nomp,nat,nni,scans:[]}]}:{nat,role:val('role'),garant:nomp,proches:[],nni:recu?nni:'',docs:ds.filter(x=>x!==RIEN).map(x=>x==='Autre papier'?{t:lu('nom',x),n:lu('num',x)}:{t:x,n:x===RECU?'':lu('num',x)}),pi,dem:dem==='Rien'?'':dem,situation:pi==='Oui'?'A une pièce d’identité':ds.includes(RIEN)?'Sans papiers':'Sans pièce d’identité'})}})});
-  if(!r.ok&&r.status!==409){const m=await r.text(),k=(m.match(/recensement_doublon_(\w+)/)||[])[1];
-   throw k?'Refusé : '+({nni:'une personne avec ce NNI est déjà recensée.',papier:'cette personne est déjà recensée avec ce papier.',nom:`${nom} est déjà recensé(e).`,enfant:`l’enfant ${nom} est déjà recensé.`})[k]+(k==='nom'||k==='enfant'?' Si c’est quelqu’un d’autre avec le même nom, contactez le 41970894.':''):/quota/.test(m)?'Trop d’envois aujourd’hui. Réessayez demain.':''}
-  $('f').reset();auto='';document.querySelector(`[name=type][value=${t}]`).checked=true;id='';sur='';e2?garder({lien,nom:nomp,nat,nni}):maj();say(`C’est enregistré : ${nom}.`+(e2?' Pour son frère ou sa sœur, écrivez seulement le nom.':' Vous pouvez continuer.'),'k')}
- catch(x){say(typeof x==='string'&&x||'Envoi impossible. Vérifiez internet puis touchez encore Envoyer.',typeof x==='string'&&x.startsWith('Refusé')?'x':'e')}
+ const d=new Date().toISOString();id||=crypto.randomUUID();
+ const fi={id,type:t,data:{prenom:nom,manque:[],scans:[],cree:d,maj:d,...(e2?{situation:'Sans papiers',proches:[{lien,nom:nomp,nat,nni,scans:[]}]}:{nat,role:val('role'),garant:nomp,proches:[],nni:recu?nni:'',docs:ds.filter(x=>x!==RIEN).map(x=>x==='Autre papier'?{t:lu('nom',x),n:lu('num',x)}:{t:x,n:x===RECU?'':lu('num',x)}),pi,dem:dem==='Rien'?'':dem,situation:pi==='Oui'?'A une pièce d’identité':ds.includes(RIEN)?'Sans papiers':'Sans pièce d’identité'})}};
+ if(file().some(x=>x.id!==corr&&x.type===t&&cleN(x)===cleN(fi)))return say(`Refusé : ${nom} est déjà dans les fiches en attente.`,'x');
+ $('b').disabled=true;$('b').textContent='Envoi…';
+ const r=await envoi(fi);
+ if(r==='ok'||r==='net'){
+  const garde=r==='net';
+  if(garde&&!poser([...file().filter(x=>x.id!==corr),fi])){say('Pas d’internet, et le téléphone refuse de garder la fiche. Ne fermez pas la page et réessayez plus tard.','e');$('b').disabled=false;$('b').textContent='Envoyer';return}
+  if(!garde&&corr)poser(file().filter(x=>x.id!==corr));
+  corr='';$('f').reset();auto='';document.querySelector(`[name=type][value=${t}]`).checked=true;id='';sur='';e2?garder({lien,nom:nomp,nat,nni}):maj();
+  say((garde?`Gardé dans ce téléphone : ${nom}. L’envoi se fera avec internet.`:`C’est enregistré : ${nom}.`)+(e2?' Pour son frère ou sa sœur, écrivez seulement le nom.':' Vous pouvez continuer.'),'k');
+  if(!garde)vider();
+ }else say(r,r.startsWith('Refusé')?'x':'e');
  $('b').disabled=false;$('b').textContent='Envoyer'};
 
+/* Hors ligne : les fiches attendent dans ce téléphone, puis partent quand internet revient */
+let corr='',vide=false;
+const cleN=f=>f.data.prenom.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').split(/[^\p{L}\d]+/u).filter(Boolean).sort().join(' ')+'|'+(f.type==='enfant'?f.data.proches[0].lien+f.data.proches[0].nni:f.data.nni);
+const file=()=>{try{const a=JSON.parse(localStorage.getItem('recensement_attente'));return Array.isArray(a)?a:[]}catch{return[]}};
+const poser=a=>{try{a.length?localStorage.setItem('recensement_attente',JSON.stringify(a)):localStorage.removeItem('recensement_attente');montrer();return true}catch{return false}};
+// Rend « ok », « net » (à réessayer) ou le texte du refus
+async function envoi({id,type,data}){
+ let r,m;try{r=await fetch('https://ioamdolgiwtfqircaxgk.supabase.co/rest/v1/recensement_fiches',{method:'POST',signal:AbortSignal.timeout?.(20000),headers:{apikey:K,Authorization:'Bearer '+K,'Content-Type':'application/json',Prefer:'return=minimal'},body:JSON.stringify({id,type,data})});if(r.ok||r.status===409)return'ok';m=await r.text()}catch{return'net'}
+ const k=(m.match(/recensement_doublon_(\w+)/)||[])[1],nom=data.prenom;
+ if(k)return'Refusé : '+({nni:'une personne avec ce NNI est déjà recensée.',papier:'cette personne est déjà recensée avec ce papier.',nom:`${nom} est déjà recensé(e).`,enfant:`l’enfant ${nom} est déjà recensé.`})[k]+(k==='nom'||k==='enfant'?' Si c’est quelqu’un d’autre avec le même nom, contactez le 41970894.':'');
+ return r.status===400&&!/quota/.test(m)?'Refusé : cette fiche n’est pas acceptée. Vérifiez ce qui est écrit.':'net'}
+async function vider(){
+ if(vide||!file().some(x=>!x.refus))return;vide=true;montrer();
+ const tour=async()=>{let n=0;for(const f of file().filter(x=>!x.refus)){if(!file().some(x=>x.id===f.id)||f.id===corr)continue;const r=await envoi(f);if(r==='net')break;
+  if(r==='ok'){n++;poser(file().filter(x=>x.id!==f.id))}else poser(file().map(x=>x.id===f.id?{...x,refus:r}:x))}return n};
+ let n=0;try{n=navigator.locks?await navigator.locks.request('recensement_envoi',{ifAvailable:true},l=>l?tour():0):await tour()}finally{vide=false;montrer()}
+ if(n&&!$('b').disabled&&$('m').className!=='e'&&$('m').className!=='x')say(n>1?`${n} fiches en attente sont envoyées.`:'La fiche en attente est envoyée.','k')}
+function montrer(){const L=file(),A=L.filter(x=>!x.refus&&x.id!==corr),X=L.filter(x=>x.refus&&x.id!==corr),B=$('att');B.hidden=!A.length&&!X.length;B.replaceChildren();
+ const el=(t,x,p)=>{const e=document.createElement(t);e.textContent=x;p.append(e);return e},bt=(x,p,f)=>{const e=el('button',x,p);e.type='button';e.onclick=f;return e};
+ if(A.length){el('b',A.length>1?`${A.length} fiches attendent internet`:'1 fiche attend internet',B);el('span',A.map(x=>x.data.prenom).join(', '),B);const b=bt(vide?'Envoi…':'Envoyer maintenant',B,async()=>{await vider();if(file().some(x=>!x.refus))say('Toujours pas d’internet. Les fiches restent gardées dans ce téléphone.','e')});b.disabled=vide}
+ for(const f of X){const d=el('div','',B);el('b',f.data.prenom,d);el('p',f.refus,d);const r=el('span','',d);r.className='r';bt('Corriger',r,()=>corriger(f));
+  const s=bt('Supprimer',r,()=>{if(s.dataset.c)poser(file().filter(x=>x.id!==f.id));else{s.dataset.c=1;s.textContent='Confirmer'}})}}
+function corriger(f){const D=f.data,p=D.proches?.[0],ch=(n,v)=>document.querySelectorAll(`[name=${n}]`).forEach(x=>x.checked=x.value===v);
+ garder(null);$('f').reset();auto='';corr=f.id;id='';ch('type',f.type);$('nom').value=D.prenom;
+ if(f.type==='enfant'){ch('lien',p.lien);ch('nat',p.nat);$('nomp').value=p.nom;$('nni').value=p.nni}
+ else{ch('role',D.role);ch('nat',D.nat);ch('pi',D.pi);ch('dem',D.pi==='Oui'?D.dem||'Rien':'');$('nomp').value=D.garant||'';$('nni').value=D.nni||'';
+  const cs=[...document.querySelectorAll('[name=doc]')],co=t=>cs.some(x=>x.value===t)?t:'Autre papier';cs.forEach(x=>x.checked=D.docs.length?D.docs.some(d=>co(d.t)===x.value):x.value===RIEN&&D.pi==='Non');maj();
+  for(const d of D.docs){const c=co(d.t),n=document.querySelector(`#bA [data-num="${c}"]`),q=document.querySelector('#bA [data-nom]');if(n)n.value=d.n;if(c==='Autre papier'&&q)q.value=d.t}}
+ maj();montrer();say('Corrigez la fiche puis touchez « Envoyer ».','e');$('nom').scrollIntoView({block:'center'})}
+let pret=false;
+const etat=()=>{const o=$('off'),h=!navigator.onLine;o.hidden=!h&&!pret;o.className=h?'h':'';o.textContent=h?'Pas d’internet. Vous pouvez continuer : les fiches seront gardées dans ce téléphone.':'Cette page s’ouvre aussi sans internet sur ce téléphone.'};
+addEventListener('online',()=>{etat();vider()});addEventListener('offline',etat);addEventListener('storage',montrer);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)vider()});setInterval(()=>{if(!document.hidden)vider()},30000);
+etat();montrer();vider();
+if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').then(()=>navigator.serviceWorker.ready).then(()=>{pret=true;etat();navigator.storage?.persist?.().catch(()=>{})}).catch(()=>{});
+
 /* Mise à jour automatique : à chaque ouverture, la page cherche une version plus récente, sans effacer une saisie en cours */
-const V=14;
+const V=15;
 async function neuf(){try{const v=(await(await fetch('version.json?'+Date.now(),{cache:'no-store'})).json()).v;
  if(v>V&&!location.search.includes('v='+v)&&!$('b').disabled&&![...document.querySelectorAll('#f input[type=text]')].some(i=>i.value))location.replace(location.pathname+'?v='+v)}catch{}}
 neuf();document.addEventListener('visibilitychange',()=>{if(!document.hidden)neuf()});addEventListener('pageshow',e=>{if(e.persisted)neuf()});
