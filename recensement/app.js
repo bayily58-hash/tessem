@@ -307,6 +307,10 @@ if(PUB){
  $('login').onsubmit=async e=>{e.preventDefault();$('lB').disabled=true;$('lE').textContent='';try{await auth('password',{email:$('lM').value.trim(),password:$('lP').value});$('lP').value='';await entrer()}catch(x){$('lE').textContent=x?.code==='refus'?'E-mail ou mot de passe incorrect.':'Connexion impossible. Vérifiez internet.'}$('lB').disabled=false};
  $('bOut').onclick=()=>{store(null);location.reload()};
  setInterval(()=>{if(ses&&!document.hidden&&!dr&&!document.querySelector('dialog[open]'))charger()},60000);
+ // Mise à jour automatique de la page privée, sauf si une fiche ou une fenêtre est ouverte
+ const V=+(document.querySelector('script[src*="app.js?v="]')?.src.split('v=')[1]||0);
+ const neuf=async()=>{try{const v=(await(await fetch('version.json?'+Date.now(),{cache:'no-store'})).json()).v;if(v>V&&!location.search.includes('v='+v)&&!dr&&!document.querySelector('dialog[open]')&&!$('lP').value)location.replace(location.pathname+'?v='+v)}catch{}};
+ neuf();document.addEventListener('visibilitychange',()=>{if(!document.hidden)neuf()});addEventListener('pageshow',e=>{if(e.persisted)neuf()});
  try{ses=JSON.parse(localStorage.getItem(SK))}catch{}
  ses?entrer():vue(false);
 }
