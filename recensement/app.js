@@ -177,7 +177,7 @@ async function mkPdf(title){
   async kv(L){const w=(W-2*M-40)/2;L=L.filter(a=>a[1]);for(let i=0;i<L.length;i+=2){D.font(23,1);const p=L.slice(i,i+2).map(([k,v])=>[k,D.wrap(v,w)]),h=30+Math.max(...p.map(a=>a[1].length))*31+12;await D.need(h);p.forEach(([k,v],j)=>{const l=M+j*(w+40);x.fillStyle='#4d6157';D.font(18);x.fillText(k,l,y);x.fillStyle='#10231b';D.font(23,1);v.forEach((s,n)=>x.fillText(s,l,y+26+n*31))});y+=h}},
   async table(cols,data){const T=cols.reduce((a,b)=>a+b[1],0),ws=cols.map(a=>a[1]/T*(W-2*M));
    const head=()=>{x.fillStyle='#e3eee8';x.fillRect(M,y,W-2*M,42);x.fillStyle='#10231b';D.font(19,1);let l=M;cols.forEach((a,i)=>{x.fillText(a[0],l+8,y+8,ws[i]-12);l+=ws[i]});y+=42};
-   await D.need(120);head();for(const r of data){if(r.fam){if(y+46+90>H-80){await D.page();head()}x.fillStyle='#00573d';x.fillRect(M,y,W-2*M,40);x.fillStyle='#fff';D.font(20,1);x.fillText(r.fam,M+8,y+7,W-2*M-16);x.fillStyle='#10231b';y+=40;continue}D.font(19);const ec=(v,i)=>cols[i][2]?String(v??'').split('\n'):D.wrap(v,ws[i]-16),gr=r.map((v,i)=>Array.isArray(v)?v.map(a=>ec(a,i)):null),hs=[];for(const g of gr)if(g)g.forEach((a,k)=>hs[k]=Math.max(hs[k]||1,a.length));const cs=r.map((v,i)=>gr[i]?gr[i].flatMap((a,k)=>[...a,...Array(hs[k]-a.length).fill('')]):ec(v,i)),h=Math.max(...cs.map(a=>a.length))*26+16;if(y+h>H-80){await D.page();head()}D.font(19);let l=M;cs.forEach((a,i)=>{a.forEach((s,n)=>s&&x.fillText(s,l+8,y+8+n*26,ws[i]-12));l+=ws[i]});y+=h;x.fillStyle='#b9c8bf';x.fillRect(M,y-1,W-2*M,1);x.fillStyle='#10231b'}y+=30},
+   await D.need(120);head();for(const r of data){if(r.fam){if(y+(r.or?86:46)+90>H-80){await D.page();head()}x.fillStyle=r.or?'#ffcf33':'#00573d';x.fillRect(M,y,W-2*M,40);x.fillStyle=r.or?'#10231b':'#fff';D.font(20,1);x.fillText(r.fam,M+8,y+7,W-2*M-16);x.fillStyle='#10231b';y+=40;continue}D.font(19);const ec=(v,i)=>cols[i][2]?String(v??'').split('\n'):D.wrap(v,ws[i]-16),gr=r.map((v,i)=>Array.isArray(v)?v.map(a=>ec(a,i)):null),hs=[];for(const g of gr)if(g)g.forEach((a,k)=>hs[k]=Math.max(hs[k]||1,a.length));const cs=r.map((v,i)=>gr[i]?gr[i].flatMap((a,k)=>[...a,...Array(hs[k]-a.length).fill('')]):ec(v,i)),h=Math.max(...cs.map(a=>a.length))*26+16;if(y+h>H-80){await D.page();head()}D.font(19);let l=M;cs.forEach((a,i)=>{a.forEach((s,n)=>s&&x.fillText(s,l+8,y+8+n*26,ws[i]-12));l+=ws[i]});y+=h;x.fillStyle='#b9c8bf';x.fillRect(M,y-1,W-2*M,1);x.fillStyle='#10231b'}y+=30},
   async img(s,cap){const i=await loadImg(s.url||await media(s.id).catch(()=>''));D.font(20);if(!i){await D.need(40);x.fillText(cap+' : photo non disponible',M,y);y+=40;return}const k=Math.min((W-2*M)/i.naturalWidth,680/i.naturalHeight),w=i.naturalWidth*k,h=i.naturalHeight*k;await D.need(h+62);D.font(20,1);x.fillText(cap,M,y,W-2*M);x.drawImage(i,M,y+32,w,h);y+=h+62},
   async done(){await D.flush();const en=new TextEncoder,parts=[],off=[];let pos=0;const add=p=>{const b=typeof p==='string'?en.encode(p):p;parts.push(b);pos+=b.length},ob=(n,...p)=>{off[n]=pos;add(n+' 0 obj\n');p.forEach(add);add('\nendobj\n')};
    add('%PDF-1.4\n');const N=pages.length;ob(1,'<</Type/Catalog/Pages 2 0 R>>');ob(2,`<</Type/Pages/Count ${N}/Kids[${pages.map((_,i)=>3+i*3+' 0 R').join(' ')}]>>`);
@@ -223,14 +223,17 @@ function familles(){
   const par=o=>{const a=Object.entries(o).filter(([k])=>/\d{5}/.test(k));return u(a.length?Object.fromEntries(a):o)};
   const T=[...par(pa['Père']),...par(pa['Mère'])],N=T.length?T:u(au),sur=L.some(r=>r.type==='personne'?(r.proches||[]).length||r.garant:(r.proches||[]).some(p=>p.nni||p.nom))||L.length>1;
   const nom=N.length?N.join(' et '):full([...L].sort((a,b)=>(a.type==='enfant')-(b.type==='enfant'))[0]);
-  return{L,sur,nom,cle:cN(nom.split(' et ')[0]).split(' ').at(-1)+' '+cN(nom)}});
- const S=F.filter(f=>f.sur).sort((a,b)=>a.cle.localeCompare(b.cle,'fr')),X=F.filter(f=>!f.sur).flatMap(f=>f.L);
+  // Père sénégalais et mère mauritanienne, chez un même enfant : famille classée à part
+  const mix=L.some(r=>{if(r.type!=='enfant')return false;const P=avecPere(r),a=(l,n)=>P.some(p=>p.lien===l&&natJ(p).startsWith(n));return a('Père','S')&&a('Mère','M')});
+  return{L,sur,mix,nom,cle:cN(nom.split(' et ')[0]).split(' ').at(-1)+' '+cN(nom)}});
+ const S=F.filter(f=>f.sur).sort((a,b)=>a.mix-b.mix||a.cle.localeCompare(b.cle,'fr')),X=F.filter(f=>!f.sur).flatMap(f=>f.L);
  if(X.length)S.push({L:X,nom:'',sur:false});
  const o=r=>r.type==='enfant'?1:r.role==='Père de famille'||r.role==='Mère de famille'?-1:0;
  for(const f of S){f.L.sort((a,b)=>o(a)-o(b)||full(a).localeCompare(full(b),'fr'));f.t=f.sur?'Famille '+f.nom:'Famille à préciser'}
  return S}
 // Garde seulement les fiches choisies (type, nationalité, village), dans l'ordre des familles
 const parFam=L=>{const s=new Set(L.map(r=>r.id));return familles().map(f=>({...f,L:f.L.filter(r=>s.has(r.id))})).filter(f=>f.L.length)};
+const MIX='Père sénégalais et mère mauritanienne';
 const COLE=[['N°',4],['Nom de l’enfant',20],['Justifié par',20],['Sa nationalité',16,1],['Lien',7],['NNI ou n° carte',16,1],['Téléphone',14,1],['Situation',17]],COLP=[['N°',5],['Nom complet',18],['Nationalité',18,1],['Rôle',10],['Téléphone',15,1],['Justifié par',22],['Documents de justification',24],['Situation',22]];
 // Téléphone d'un proche ; s'il manque, celui d'une autre fiche qui porte le même NNI, sinon celui du responsable de l'enfant
 const telJ=(p,r)=>p.tel||(p.nni&&(rows.flatMap(x=>x.proches||[]).find(q=>q.nni===p.nni&&q.tel)?.tel||rows.find(x=>x.type==='personne'&&x.nni===p.nni&&x.tel)?.tel))||(r?.tel&&r.proches?.[0]?.nni&&r.proches[0].nni===p.nni?r.tel:'')||'';
@@ -241,17 +244,18 @@ const ligne=(r,i)=>{if(r.type==='personne')return[i,full(r),r.nat||'-',r.role,te
 const AC='À compléter';
 function avecPere(r){const P=(r.proches||[]).map(p=>({...p})),pe=P.filter(p=>p.lien==='Père');
  const bon=pe.find(p=>p.nni);if(bon){bon.nom||=pe.find(p=>p.nom)?.nom||'';return P.filter(p=>p.lien!=='Père'||p.nni||p.numero)}
- const np=x=>{const m=cN(full(x)).split(' ');return m.length>2?m.slice(-2).join(' '):''},me=P.filter(p=>p.lien==='Mère'&&p.nni).map(p=>p.nni),d=np(r),c=new Map;
- if(me.length&&d)for(const x of rows)if(x.type==='enfant'&&x.id!==r.id&&np(x)===d&&x.proches.some(q=>q.lien==='Mère'&&me.includes(q.nni)))for(const q of x.proches)if(q.lien==='Père'&&q.nni)c.set(q.nni,q);
+ const np=x=>{const m=cN(full(x)).split(' ');return m.length>2?m.slice(-2).join(' '):''},me=P.filter(p=>p.lien==='Mère'&&p.nni).map(p=>p.nni),d=np(r),c=new Map,na=new Set,te=new Set;
+ if(me.length&&d)for(const x of rows)if(x.type==='enfant'&&x.id!==r.id&&np(x)===d&&x.proches.some(q=>q.lien==='Mère'&&me.includes(q.nni)))for(const q of x.proches)if(q.lien==='Père'){if(q.nni)c.set(q.nni,q);if(q.nat)na.add(q.nat);if(q.tel)te.add(q.tel)}
  const t=c.size===1?[...c.values()][0]:null,p=pe[0]||{lien:'Père',scans:[]};if(!pe.length)P.push(p);
  if(t){p.nni=t.nni;p.nom||=nomJ(t,r);p.nat||=natJ(t)}
+ if(na.size===1)p.nat||=[...na][0];if(te.size===1)p.tel||=[...te][0];
  return P}
 async function liste(D,t,L){await D.h(`${t} (${L.length})`,32);if(!L.length)return D.kv([['Résultat','Aucune fiche']]);let i=0;
- await D.table(L[0].type==='enfant'?COLE:COLP,parFam(L).flatMap(f=>[{fam:`${f.t} (${f.L.length})`},...f.L.map(r=>ligne(r,++i))]))}
+ await D.table(L[0].type==='enfant'?COLE:COLP,parFam(L).flatMap((f,k,A)=>[...(f.mix&&!A[k-1]?.mix?[{fam:MIX+' : '+A.filter(a=>a.mix).length+' famille(s)',or:1}]:[]),{fam:`${f.t} (${f.L.length})`},...f.L.map(r=>ligne(r,++i))]))}
 async function listeFam(D,L){const S=parFam(L),n=S.filter(f=>f.sur).length,nb=(a,t)=>a+' '+t+(a>1?'s':''),q=(M,t)=>M.filter(r=>r.type===t);
  await D.h('Recensement par famille',32);if(!L.length)return D.kv([['Résultat','Aucune fiche']]);
- await D.kv([['Familles',String(n)],['Recensés',nb(q(L,'enfant').length,'enfant')+', '+nb(q(L,'personne').length,'personne')]]);let i=0;
- for(const f of S){D.y+=6;await D.need(270);await D.h(`${f.t} (${f.L.length})`,26);for(const[t,C]of[['personne',COLP],['enfant',COLE]]){const M=q(f.L,t);if(M.length){await D.table(C,M.map(r=>ligne(r,++i)));D.y-=12}}}D.y+=12}
+ await D.kv([['Familles',String(n)],...(S.some(f=>f.mix)?[[MIX,nb(S.filter(f=>f.mix).length,'famille')+', à part']]:[]),['Recensés',nb(q(L,'enfant').length,'enfant')+', '+nb(q(L,'personne').length,'personne')]]);let i=0;
+ let av=false;for(const f of S){if(f.mix&&!av){await D.page();const m=S.filter(a=>a.mix);await D.h(`${MIX} (${nb(m.length,'famille')}, ${nb(m.flatMap(a=>a.L).length,'recensé')})`,30)}else if(!f.mix&&av){D.y+=10;await D.need(330);await D.h('Autres fiches',30)}av=f.mix;D.y+=6;await D.need(270);await D.h(`${f.t} (${f.L.length})`,26);for(const[t,C]of[['personne',COLP],['enfant',COLE]]){const M=q(f.L,t);if(M.length){await D.table(C,M.map(r=>ligne(r,++i)));D.y-=12}}}D.y+=12}
 const fn=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^\p{L}\d]+/gu,' ').trim().replace(/ /g,'_')+'.pdf';
 async function saveF(D,name){const b=await D.done();if(!dl)return 'Le téléchargement n’est pas disponible ici.';
  try{await dl.save({filename:fn(name),data:b});return 'PDF prêt.'}catch(e){return e?.code==='declined'?'Téléchargement annulé.':e?.code==='host_unavailable'?'Ouvrez la page dans Chrome pour enregistrer le fichier.':'Le PDF n’a pas pu être enregistré. Réessayez.'}}
