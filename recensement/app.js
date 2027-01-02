@@ -6,14 +6,18 @@ const PIECES=["Carte nationale d'identité",'Passeport','Extrait de naissance','
 const MANQ=['Acte de naissance','Numéro national (NNI)',"Carte d'identité",'Certificat de nationalité','Passeport'];
 const DOCS=['Reçu (NNI)','Certificat de décès','Acte de naissance','Certificat de mariage','Certificat de naissance','Certificat de nationalité'];
 // Documents d'une personne, un par ligne
-const docsR=r=>{const L=(r.docs||[]).map(d=>{const n=d.t===DOCS[0]?r.nni:d.n;return d.t+(n?' : '+n:'')});if(r.nni&&!(r.docs||[]).some(d=>d.t===DOCS[0]))L.unshift((r.pi==='Oui'?'Pièce d’identité : ':'NNI : ')+r.nni);if(r.piece)L.push(r.piece+(r.numero?' : '+r.numero:''));return L};
+const docsR=r=>{const L=(r.docs||[]).map(d=>{const n=d.t===DOCS[0]?r.nni:d.n;return d.t+(n?' : '+n:'')});if(r.nni&&!(r.docs||[]).some(d=>d.t===DOCS[0]))L.unshift((r.pi==='Oui'?'Pièce d’identité : ':'NNI : ')+r.nni);if(r.piece)L.push(r.piece+(r.numero?' : '+r.numero:''));const c=cplR(r);if(c?.b.nom)L.push(`Carte d’identité nationale ${({'Époux':'de l’épouse','Épouse':'de l’époux'})[c.ep]||'du conjoint'} (${c.b.nom}) : ${c.b.nni||'à compléter'}`);return L};
 const SIT={enfant:['Sans papiers','Dossier déposé','Papiers obtenus'],personne:['Sans papiers','Sans pièce d’identité','A une pièce d’identité']};
 // Situation d'une personne, déduite de ses réponses : pièce d'identité, sinon documents, sinon rien
 const sitP=r=>r.pi==='Oui'?SIT.personne[2]:(r.docs||[]).length||r.nni||r.piece?SIT.personne[1]:SIT.personne[0];
 const DEMS=['Carte d’identité','Certificat de décès','Certificat de mariage','Correction de nom sur la carte d’identité'];
 const demL=r=>r.dem==='Certificats de décès et de mariage'?DEMS.slice(1,3):String(r.dem||'').split(', ').filter(Boolean);
-const sitR=r=>{const t=sitR0(r),d=demL(r);return d.length?t+(t.endsWith('.')?'':'.')+' Demande : '+d.join(', ').toLowerCase()+(r.nomCarte&&d.includes(DEMS[3])?`. Sur la carte : ${r.nomCarte}. Nom correct : ${full(r)}`:''):t};
+const sitR=r=>{const t=sitR0(r),d=demL(r);return d.length?t+(t.endsWith('.')?'':'.')+' Demande : '+d.join(', ').toLowerCase()+(r.nomCarte&&d.includes(DEMS[3])?`. Sur la carte : ${r.nomCarte}. Nom correct : ${full(r)}`:'')+(cplR(r)?.b.nom?`. Couple : ${cplR(r).h.nom} et ${cplR(r).f.nom}`:''):t};
 const sitR0=r=>r.type==='enfant'?(demL(r).includes(DEMS[3])?'A une carte d’identité':r.situation):r.pi==='Oui'?'A une pièce d’identité':sitP(r)===SIT.personne[0]?'Sans papiers (sans pièce d’identité)':'Sans pièce d’identité';
+// Couple d'une personne qui demande un certificat de mariage : conj = l'autre membre ; ep = place de la personne dans le couple
+const CF=[['ep','Dans le couple, cette personne est',['','Époux','Épouse']],['nom','Nom complet du conjoint'],['nat','Nationalité du conjoint',['','Mauritanien(ne)','Sénégalais(e)']],['nni','Carte d’identité nationale du conjoint (NNI ou numéro)']];
+const epR=r=>r.conj?.ep||({'Père de famille':'Époux','Mère de famille':'Épouse'})[r.role]||({G:'Époux',F:'Épouse'})[r.sexe?.[0]]||'';
+const cplR=r=>{if(r.type!=='personne'||!demL(r).includes(DEMS[2]))return null;const j=r.conj||{},a={nom:full(r),nat:r.nat||'',nni:r.nni||'',pi:r.pi,tel:r.tel||''},n=String(j.nni||'').replace(/\s/g,''),x=n&&rows.find(q=>q.type==='personne'&&q.id!==r.id&&q.nni===n),b={nom:j.nom||r.conjoint||'',nat:j.nat||x?.nat||'',nni:n,pi:'Oui',tel:x?.tel||''},ep=epR(r);return ep==='Épouse'?{ep,h:b,f:a,b}:{ep,h:a,f:b,b}};
 const ADR=[['village','Village ou localité'],['commune','Commune'],['moughataa','Moughataa'],['wilaya','Wilaya']];
 const ID=[['prenom','Prénom'],['nom','Nom de famille'],['nomAr','Nom en arabe (facultatif)'],['sexe','Sexe',['','Garçon / Homme','Fille / Femme']],['naissance','Date de naissance','date'],['annee','Ou année approximative','num'],['lieuN','Lieu de naissance']];
 const F={
@@ -53,10 +57,11 @@ const inp=(pre,[k,l,t],o)=>{const v=o[k]??'',id=pre+k,a=`id="${id}" data-k="${k}
 const phs=(L,i)=>L.length?`<div class="ph">${L.map((s,j)=>`<figure><img ${s.url?`src="${esc(s.url)}"`:`data-sid="${esc(s.id)}"`} alt="Pièce ${j+1}"><button class="d" data-del="${i},${j}">Retirer</button></figure>`).join('')}</div>`:'';
 const st=i=>`<p class="st" id="st${i}" role="status" hidden></p>`;
 function form(){
+ if(dr.type==='personne'&&demL(dr).includes(DEMS[2]))dr.conj||={ep:epR(dr),nom:dr.conjoint||'',nat:'',nni:''};
  const e=dr.type==='enfant',ad=rows.filter(r=>r.type==='personne'&&r.id!==dr.id);
  $('fT').textContent=dr.isNew?(e?'Nouvel enfant':'Nouvelle personne'):full(dr);
  $('fB').innerHTML=`<div class="imp"><h3 style="margin:0">Remplir avec une pièce</h3><p>${e?'Photo de la pièce de l’enfant : extrait de naissance, jugement, carnet, carte ou passeport.':'Photo de la carte d’identité, du passeport ou de l’extrait de naissance.'} Vous pouvez choisir le recto et le verso ensemble.</p><label class="pick">Importer et remplir<input type="file" id="imp" data-imp="-1" accept="image/*" multiple></label>${st(-1)}<p class="note">La lecture se fait dans votre téléphone et peut se tromper. Vérifiez toujours les champs en jaune.</p>${phs(dr.scans,-1)}</div>
- <fieldset><legend>Situation</legend> ${!e?`<p class="note">Elle se calcule toute seule : <b>${esc(sitR(dr))}</b></p><div class="gr">${inp('m_',['pi','A-t-elle une pièce d’identité ?',['Non','Oui']],dr)}</div><div><p style="font-size:14px;font-weight:600">Documents qu’elle demande</p><div class="ck">${DEMS.map((m,i)=>`<label><input type="checkbox" id="dq${i}" data-dem="${i}"${demL(dr).includes(m)?' checked':''}> ${m}</label>`).join('')}</div></div>${demL(dr).includes(DEMS[3])?`<div class="gr">${inp('m_',['nomCarte','Nom écrit sur la carte, avec l’erreur'],dr)}</div>`:''}`:`<label class="f">État des papiers<select id="m_situation" class="${autoK.has('m_situation')?'auto':''}" data-k="situation">${SIT[dr.type].map(s=>`<option${s===dr.situation?' selected':''}>${s}</option>`).join('')}</select></label><div class="ck"><label><input type="checkbox" id="dq3" data-dem="3"${demL(dr).includes(DEMS[3])?' checked':''}> ${DEMS[3]}</label></div>${demL(dr).includes(DEMS[3])?`<div class="gr">${inp('m_',['nomCarte','Nom écrit sur la carte, avec l’erreur'],dr)}</div>`:''}`}
+ <fieldset><legend>Situation</legend> ${!e?`<p class="note">Elle se calcule toute seule : <b>${esc(sitR(dr))}</b></p><div class="gr">${inp('m_',['pi','A-t-elle une pièce d’identité ?',['Non','Oui']],dr)}</div><div><p style="font-size:14px;font-weight:600">Documents qu’elle demande</p><div class="ck">${DEMS.map((m,i)=>`<label><input type="checkbox" id="dq${i}" data-dem="${i}"${demL(dr).includes(m)?' checked':''}> ${m}</label>`).join('')}</div></div>${demL(dr).includes(DEMS[3])?`<div class="gr">${inp('m_',['nomCarte','Nom écrit sur la carte, avec l’erreur'],dr)}</div>`:''}${dr.conj&&demL(dr).includes(DEMS[2])?`<div data-cj><p style="font-size:14px;font-weight:600">Le couple (certificat de mariage)</p><div class="gr">${CF.map(f=>inp('c_',f,dr.conj)).join('')}</div></div>`:''}`:`<label class="f">État des papiers<select id="m_situation" class="${autoK.has('m_situation')?'auto':''}" data-k="situation">${SIT[dr.type].map(s=>`<option${s===dr.situation?' selected':''}>${s}</option>`).join('')}</select></label><div class="ck"><label><input type="checkbox" id="dq3" data-dem="3"${demL(dr).includes(DEMS[3])?' checked':''}> ${DEMS[3]}</label></div>${demL(dr).includes(DEMS[3])?`<div class="gr">${inp('m_',['nomCarte','Nom écrit sur la carte, avec l’erreur'],dr)}</div>`:''}`}
  <div><p class="f" style="font-size:14px;font-weight:600">Papiers qui manquent</p><div class="ck">${MANQ.map((m,i)=>`<label><input type="checkbox" id="mq${i}" data-mq="${i}"${dr.manque.includes(m)?' checked':''}> ${esc(m)}</label>`).join('')}</div></div></fieldset>
  ${F[dr.type].map(([t,L])=>`<fieldset><legend>${t}</legend><div class="gr">${L.filter(f=>f[0]!=='garant'||dr.garant).map(f=>inp('m_',f,dr)).join('')}</div></fieldset>`).join('')}
  ${e?'':`<fieldset><legend>Documents pour la justification</legend><div class="ck">${[...DOCS,...dr.docs.map(d=>d.t).filter(t=>!DOCS.includes(t))].map((t,i)=>`<label><input type="checkbox" id="dc${i}" data-doc="${esc(t)}"${dr.docs.some(d=>d.t===t)?' checked':''}> ${esc(t)}</label>`).join('')}</div><div class="gr">${dr.docs.map((d,i)=>d.t===DOCS[0]?'':`<label class="f">Numéro : ${esc(d.t)}<input id="dn${i}" data-docn="${i}" value="${esc(d.n)}" autocomplete="off"></label>`).join('')}</div><p class="note">Le NNI du reçu s’écrit dans « Numéro national (NNI) ».</p></fieldset>`}
@@ -77,7 +82,7 @@ const ids=r=>[...(r.scans||[]),...(r.proches||[]).flatMap(p=>p.scans||[])].map(s
 function tryClose(){if(busy&&dr?.saving)return;if(dirty&&!confirmX){confirmX=true;ferr(PUB?'La fiche n’est pas encore envoyée.':'Les changements ne sont pas enregistrés.');$('fX').textContent=PUB?'Fermer sans envoyer':'Fermer sans enregistrer';return}$('dF').close();dr=null}
 const touch=()=>{dirty=true;if(confirmX){confirmX=false;$('fX').textContent='Fermer';ferr()}};
 
-$('fB').addEventListener('input',e=>{const t=e.target,k=t.dataset.k;if(k){const b=t.closest('[data-p]'),o=b?dr.proches[b.dataset.p]:dr;o[k]=t.value;if(k==='pi'){touch();return form()}t.classList.remove('auto');autoK.delete(t.id);touch();if(forceDup){forceDup=false;$('fOk').textContent='Enregistrer';ferr()}}
+$('fB').addEventListener('input',e=>{const t=e.target,k=t.dataset.k;if(k){const b=t.closest('[data-p]'),o=b?dr.proches[b.dataset.p]:t.closest('[data-cj]')?dr.conj:dr;o[k]=t.value;if(k==='pi'){touch();return form()}t.classList.remove('auto');autoK.delete(t.id);touch();if(forceDup){forceDup=false;$('fOk').textContent='Enregistrer';ferr()}}
  else if(t.id==='acc'){dr.acc=t.checked;touch()}else if(t.dataset.doc!=null){const k=t.dataset.doc;dr.docs=t.checked?[...dr.docs,{t:k,n:''}]:dr.docs.filter(d=>d.t!==k);touch();form()}else if(t.dataset.docn!=null){dr.docs[t.dataset.docn].n=t.value;touch()}else if(t.dataset.dem!=null){const m=DEMS[t.dataset.dem],L=demL(dr);dr.dem=DEMS.filter(x=>x===m?t.checked:L.includes(x)).join(', ');if(dr.type==='enfant'&&t.checked&&dr.situation==='Sans papiers')dr.situation='Papiers obtenus';touch();form()}else if(t.dataset.mq!=null){const m=MANQ[t.dataset.mq];dr.manque=t.checked?[...dr.manque,m]:dr.manque.filter(x=>x!==m);touch()}});
 $('fB').addEventListener('change',e=>{const t=e.target;
  if(t.dataset.imp!=null){const f=[...t.files];t.value='';if(f.length)importer(f,+t.dataset.imp)}
@@ -188,6 +193,7 @@ async function fiche(D,r,im){
  await D.h(full(r),36);await D.kv([['Situation',sitR(r)],['Papiers qui manquent',(r.manque||[]).join(', ')]]);
  for(const[t,L]of F[r.type]){const v=L.map(([k,l])=>[k==='annee'?'Année de naissance approximative':l.replace(' (facultatif)',''),k==='sexe'?({G:'Masculin',F:'Féminin'})[r.sexe?.[0]]:/^(naissance|expire)$/.test(k)?dfr(r[k])+(k==='naissance'&&r[k]?` (${age(r)})`:''):r[k]]);if(v.some(a=>a[1])){D.y+=8;await D.h(t.replace('’',"'"));await D.kv(v)}}
  if(r.type==='personne'&&r.docs?.length){D.y+=8;await D.h('Documents pour la justification');await D.table([['Document',50],['Numéro',50]],r.docs.map(d=>[d.t,d.t===DOCS[0]?r.nni:d.n]))}
+ const cp=cplR(r);if(cp){D.y+=8;await D.h('Couple (certificat de mariage)');await D.table([['Lien',14],['Nom complet',36],['Nationalité',20],['Carte d’identité nationale',30]],[['Époux',cp.h],['Épouse',cp.f]].map(([l,p])=>[cp.ep?l:AC,p.nom||AC,p.nat,p.pi==='Oui'?p.nni||AC:p.nni?'Reçu : '+p.nni:'Sans carte']))}
  if(r.type==='enfant'||r.proches?.length){const E=r.type==='enfant'?r:undefined;D.y+=8;await D.h(E?'Justificatifs des proches':'Proche qui la justifie');const PP=E?avecPere(r):r.proches;if(PP?.length)await D.table([['Lien',9],['Nom complet',26],['Nationalité',18],['Pièce',18],['Numéro',17],['NNI ou carte',18],['Téléphone',14]],PP.map(p=>[p.lien,nomJ(p,E),natJ(p,E),p.piece,p.numero,p.nni||(E&&p.lien==='Père'?AC:''),telJ(p,E)]));else await D.kv([['Proches','Aucun justificatif enregistré']])}
  if(r.obs){D.y+=8;await D.h('Observations');await D.kv([['Note',r.obs]])}
  if(r.declarant){D.y+=8;await D.h('Fiche remplie par');await D.kv([['Nom',r.declarant],['Téléphone',r.declTel]])}
@@ -212,7 +218,7 @@ const cN=t=>norm(t).replace(/[^\p{L}\d]+/gu,' ').trim();
 function familles(){
  const up={},rac=i=>{while(up[i]!==i)i=up[i];return i},un=(a,b)=>{up[rac(a)]=rac(b)},num={},noms={};
  for(const r of rows)up[r.id]=r.id;
- for(const r of rows){const g=(r.proches||[]).map(p=>[p.nni,p.nom]);if(r.type==='personne'){g.push([r.nni,full(r)]);if(r.garant)g.push(['',r.garant])}
+ for(const r of rows){const g=(r.proches||[]).map(p=>[p.nni,p.nom]);if(r.type==='personne'){g.push([r.nni,full(r)]);if(r.garant)g.push(['',r.garant]);const c=cplR(r);if(c?.b.nom)g.push([c.b.nni,c.b.nom])}
   for(const[n,m]of g){const k=String(n||'').replace(/\s/g,''),c=cN(m);if(k){if(num[k])un(r.id,num[k]);else num[k]=r.id}if(c.split(' ').length>2)(noms[c]||=[]).push([k,r.id])}}
  for(const L of Object.values(noms)){const ks=new Set(L.map(a=>a[0]).filter(Boolean));if(ks.size<2)for(const a of L)un(a[1],L[0][1])}
  const G={};for(const r of rows)(G[rac(r.id)]||=[]).push(r);
@@ -221,10 +227,10 @@ function familles(){
   const u=o=>{const v=[];for(const n of Object.values(o))if(!v.some(a=>cN(a)===cN(n)))v.push(n);return v};
   // un parent sans numéro (nom déduit de celui de l'enfant) ne sert que si aucun autre n'est connu
   const par=o=>{const a=Object.entries(o).filter(([k])=>/\d{5}/.test(k));return u(a.length?Object.fromEntries(a):o)};
-  const T=[...par(pa['Père']),...par(pa['Mère'])],N=T.length?T:u(au),sur=L.some(r=>r.type==='personne'?(r.proches||[]).length||r.garant:(r.proches||[]).some(p=>p.nni||p.nom))||L.length>1;
+  const T=[...par(pa['Père']),...par(pa['Mère'])],cp=L.map(cplR).find(c=>c?.b.nom),N=T.length?T:cp?[cp.h.nom,cp.f.nom]:u(au),sur=L.some(r=>r.type==='personne'?(r.proches||[]).length||r.garant||cplR(r)?.b.nom:(r.proches||[]).some(p=>p.nni||p.nom))||L.length>1;
   const nom=N.length?N.join(' et '):full([...L].sort((a,b)=>(a.type==='enfant')-(b.type==='enfant'))[0]);
   // Père sénégalais et mère mauritanienne, chez un même enfant : famille classée à part
-  const mix=L.some(r=>{if(r.type!=='enfant')return false;const P=avecPere(r),a=(l,n)=>P.some(p=>p.lien===l&&natJ(p).startsWith(n));return a('Père','S')&&a('Mère','M')});
+  const mix=L.some(r=>{if(r.type!=='enfant'){const c=cplR(r);return!!c?.ep&&c.h.nat.startsWith('S')&&c.f.nat.startsWith('M')}const P=avecPere(r),a=(l,n)=>P.some(p=>p.lien===l&&natJ(p).startsWith(n));return a('Père','S')&&a('Mère','M')});
   return{L,sur,mix,nom,cle:cN(nom.split(' et ')[0]).split(' ').at(-1)+' '+cN(nom)}});
  const S=F.filter(f=>f.sur).sort((a,b)=>a.mix-b.mix||a.cle.localeCompare(b.cle,'fr')),X=F.filter(f=>!f.sur).flatMap(f=>f.L);
  if(X.length)S.push({L:X,nom:'',sur:false});
@@ -252,6 +258,10 @@ function avecPere(r){const P=(r.proches||[]).map(p=>({...p})),pe=P.filter(p=>p.l
  return P}
 async function liste(D,t,L){await D.h(`${t} (${L.length})`,32);if(!L.length)return D.kv([['Résultat','Aucune fiche']]);let i=0;
  await D.table(L[0].type==='enfant'?COLE:COLP,parFam(L).flatMap((f,k,A)=>[...(f.mix&&!A[k-1]?.mix?[{fam:MIX+' : '+A.filter(a=>a.mix).length+' famille(s)',or:1}]:[]),{fam:`${f.t} (${f.L.length})`},...f.L.map(r=>ligne(r,++i))]))}
+async function couples(D,P){const vu=new Set,C=P.map(r=>[r,cplR(r)]).filter(([r,c])=>{if(!c)return false;if(!c.b.nom)return true;const k=[cN(c.h.nom),cN(c.f.nom)].sort().join('|');return!vu.has(k)&&vu.add(k)});
+ await D.h(`Couples demandant un certificat de mariage (${C.length})`,32);if(!C.length)return D.kv([['Résultat','Aucune demande de certificat de mariage']]);
+ const ci=p=>p.pi==='Oui'?p.nni||AC:p.nni?'Reçu : '+p.nni:'Sans carte',n=p=>p.nom||AC,t=p=>p.tel||'-';
+ await D.table([['N°',5],['Lien',11],['Nom complet',30],['Nationalité',17,1],['Carte d’identité nationale',24,1],['Téléphone',15,1],['Papiers',21]],C.map(([r,c],i)=>[i+1,c.ep?['Époux','Épouse']:['À préciser','À préciser'],[n(c.h),n(c.f)],[c.h.nat||'-',c.f.nat||'-'],[ci(c.h),ci(c.f)],[t(c.h),t(c.f)],[c.h,c.f].every(p=>p.pi==='Oui'&&p.nni)?'Complets':'À compléter']))}
 async function listeFam(D,L){const S=parFam(L),n=S.filter(f=>f.sur).length,nb=(a,t)=>a+' '+t+(a>1?'s':''),q=(M,t)=>M.filter(r=>r.type===t);
  await D.h('Recensement par famille',32);if(!L.length)return D.kv([['Résultat','Aucune fiche']]);
  await D.kv([['Familles',String(n)],...(S.some(f=>f.mix)?[[MIX,nb(S.filter(f=>f.mix).length,'famille')+', à part']]:[]),['Recensés',nb(q(L,'enfant').length,'enfant')+', '+nb(q(L,'personne').length,'personne')]]);let i=0;
@@ -263,9 +273,9 @@ async function onePdf(b){const r=dr;b.disabled=true;b.textContent='Préparation�
 if(!PUB){$('bPdf').onclick=()=>{$('pV').innerHTML='<option value="">Tous les villages</option>'+[...new Set(rows.map(r=>(r.village||'').trim()).filter(Boolean))].sort().map(v=>`<option>${esc(v)}</option>`).join('');$('pS').textContent=loaded?'':'Les fiches ne sont pas encore chargées.';$('dP').showModal()};
 $('dP').addEventListener('click',async e=>{const k=e.target.dataset.pdf;if(!k||!loaded)return;const B=[...$('dP').querySelectorAll('[data-pdf]')];B.forEach(b=>b.disabled=true);
  const v=$('pV').value,na=$('pN').value,g=t=>rows.filter(r=>r.type===t&&(!na||natR(r)===na)&&(!v||(r.village||'').trim()===v)).sort((a,b)=>full(a).localeCompare(full(b),'fr')),E=g('enfant'),P=g('personne'),S=t=>$('pS').textContent=t;S('Préparation du PDF…');
- try{const D=await mkPdf(({le:'Liste des enfants',lp:'Liste des personnes',fa:'Liste par famille',all:'Liste par famille et dossiers'})[k]+(na?', '+na:'')+(v?', '+v:''));if(k==='le')await liste(D,'Enfants recensés',E);else if(k==='lp')await liste(D,'Personnes recensées',P);else await listeFam(D,[...E,...P]);
+ try{const D=await mkPdf(({le:'Liste des enfants',lp:'Liste des personnes',ma:'Certificats de mariage',fa:'Liste par famille',all:'Liste par famille et dossiers'})[k]+(na?', '+na:'')+(v?', '+v:''));if(k==='le')await liste(D,'Enfants recensés',E);else if(k==='lp')await liste(D,'Personnes recensées',P);else if(k==='ma')await couples(D,P);else await listeFam(D,[...E,...P]);
   if(k==='all'){let n=0;for(const r of parFam([...E,...P]).flatMap(f=>f.L)){S(`Fiche ${++n} sur ${E.length+P.length}…`);await D.page();await fiche(D,r,$('pI').checked)}}
-  S(await saveF(D,'TESSEM IDENTITE '+({le:'Liste enfants',lp:'Liste personnes',fa:'Par famille',all:'Complet'})[k]+(na?' '+na.replace(/\(.*/,''):'')+(v?' '+v:'')))}catch{S('Le PDF n’a pas pu être créé. Réessayez sans les photos.')}
+  S(await saveF(D,'TESSEM IDENTITE '+({le:'Liste enfants',lp:'Liste personnes',ma:'Certificats de mariage',fa:'Par famille',all:'Complet'})[k]+(na?' '+na.replace(/\(.*/,''):'')+(v?' '+v:'')))}catch{S('Le PDF n’a pas pu être créé. Réessayez sans les photos.')}
  B.forEach(b=>b.disabled=false)});
 
 }
@@ -304,10 +314,11 @@ async function api(path,o={}){const t=await token(),r=await fetch(U+path,{...o,h
 /* Une fiche reçue du public peut contenir n'importe quoi : on ne garde que des textes et des listes propres */
 const txt=v=>typeof v==='string'||typeof v==='number'?String(v).slice(0,2000):'';
 const scl=v=>(Array.isArray(v)?v:[]).filter(s=>s&&/^[0-9a-f-]{36}\/\d{1,2}\.jpg$/.test(s.id)).slice(0,20).map(s=>({id:s.id}));
-function clean(row){const d=row.data||{},r={};for(const k in d)if(!['scans','proches','manque','docs'].includes(k))r[k]=txt(d[k]);
+function clean(row){const d=row.data||{},r={};for(const k in d)if(!['scans','proches','manque','docs','conj'].includes(k))r[k]=txt(d[k]);
  r.scans=scl(d.scans);r.manque=(Array.isArray(d.manque)?d.manque:[]).filter(m=>MANQ.includes(m));
  r.proches=(Array.isArray(d.proches)?d.proches:[]).slice(0,20).filter(p=>p&&typeof p==='object').map(p=>({...Object.fromEntries(PF.map(([k])=>[k,txt(p[k])])),scans:scl(p.scans)}));
  r.docs=(Array.isArray(d.docs)?d.docs:[]).slice(0,10).filter(x=>x&&typeof x==='object'&&txt(x.t)).map(x=>({t:txt(x.t).slice(0,80),n:txt(x.n).slice(0,80)}));
+ if(d.conj&&typeof d.conj==='object')r.conj=Object.fromEntries(CF.map(([k])=>[k,txt(d.conj[k]).slice(0,120)]));
  r.type=row.type;r.id=row.id;if(r.type==='personne'){r.pi=r.pi==='Oui'?'Oui':'Non';r.situation=sitP(r)}else if(!SIT.enfant.includes(r.situation))r.situation='Sans papiers';r.cree=row.cree_le||r.cree;return r}
 
 // Nationalité d'un parent remplie ou corrigée : la même est écrite chez les frères et sœurs qui ont le même numéro de ce parent
