@@ -62,6 +62,8 @@ const CORR='Correction de nom sur la carte d’identité';
 const corOui=()=>val('type')==='enfant'?val('cor')==='Oui':val('pi')==='Oui'&&dems().includes(CORR);
 // Certificat de mariage : l'autre membre du couple. Père = époux, Mère = épouse ; « Autre » doit le dire
 const MAR='Certificat de mariage',marOui=()=>val('type')==='personne'&&!!val('pi')&&dems().includes(MAR),epx=()=>({'Père de famille':'Époux','Mère de famille':'Épouse'})[val('role')]||val('ep'),duC=()=>({'Époux':'de l’épouse','Épouse':'de l’époux'})[epx()]||'du conjoint';
+// Un NNI mauritanien divisé par 97 laisse 1 (vérifié sur tous les numéros déjà recensés) : sinon, un chiffre est sûrement faux. Simple alerte, on peut confirmer
+let avis='';const faux=x=>/^\d{10}$/.test(x)&&+x%97!==1;
 const QUI={'Père':'du père','Mère':'de la mère','Oncle':'de l’oncle','Tante':'de la tante','Frère':'du frère','Sœur':'de la sœur','Autre proche':'du proche'},SEUL='Aucun proche';
 const sansNat=()=>document.querySelectorAll('[name=nat]').forEach(r=>r.checked=false),okNum=x=>/^(\d{10}|[0-9A-Z]{13,17})$/.test(x),docs=()=>[...document.querySelectorAll('[name=doc]:checked')].map(x=>x.value),RECU='Reçu (NNI)',RIEN='Aucun document',dems=()=>[...document.querySelectorAll('[name=dem]:checked')].map(x=>x.value),maj=c=>{
  if(c?.name==='dem'&&c.checked)document.querySelectorAll('[name=dem]').forEach(x=>{if(x!==c&&(c.value==='Rien'||x.value==='Rien'))x.checked=false});
@@ -83,7 +85,7 @@ const garder=f=>{fam=f;try{f?sessionStorage.setItem('famille',JSON.stringify(f))
 try{const f=JSON.parse(sessionStorage.getItem('famille'));if(f&&f.lien&&f.nom&&f.nat&&okNum(f.nni))fam=f}catch{}
 $('famX').onclick=()=>{sansNat();garder(null);say('','');$('nom').focus()};
 maj();
-$('f').oninput=e=>{id='';der=null;$('plus').hidden=true;if(e.target.name==='type')$('fr').hidden=true;sur='';$('b').textContent='Envoyer';say('','');maj(e.target)};
+$('f').oninput=e=>{id='';der=null;$('plus').hidden=true;if(e.target.name==='type')$('fr').hidden=true;sur=avis='';$('b').textContent='Envoyer';say('','');maj(e.target)};
 $('f').onsubmit=async e=>{e.preventDefault();
  const nom=$('nom').value.trim().replace(/\s+/g,' '),t=val('type'),e2=t==='enfant',G=e2&&fam,nni=G?fam.nni:$('nni').value.toUpperCase().replace(/[^0-9A-Z]/g,''),lien=G?fam.lien:val('lien'),nat=G?fam.nat:val('nat'),pi=e2?'':val('pi'),dem=pi?dems().join(', '):'',ds=pi==='Non'?docs():[],recu=e2||pi==='Oui'||ds.includes(RECU),lu=(k,t)=>(document.querySelector(`#bA [data-${k}="${t}"]`)?.value||'').trim().replace(/\s+/g,' '),nomp=G?fam.nom:$('nomp').value.trim().replace(/\s+/g,' '),pl=pi==='Non'?val('plien'):'',pr=QUI[pl]?{lien:pl,nom:$('rnom').value.trim().replace(/\s+/g,' '),nat:val('pnat'),nni:$('rnni').value.toUpperCase().replace(/[^0-9A-Z]/g,''),scans:[]}:null;
  if(nom.length<2){say(e2?'Écrivez le nom de l’enfant.':'Écrivez le nom de la personne.','e');return $('nom').focus()}
@@ -114,6 +116,11 @@ $('f').onsubmit=async e=>{e.preventDefault();
   if(pr.nni&&recu&&pr.nni===nni){say(`Le numéro ${q} est le même que celui de la personne. Vérifiez.`,'e');return $('rnni').focus()}}
  if(G&&lien==='Père'){const c=x=>x.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,''),w=c(nom).split(' '),q=c(nomp).split(' ');
   if(sur!==nom&&w.length===3&&(w[1]!==q[0]||w[2]!==q[q.length-1])){sur=nom;$('b').textContent='Oui, même père : envoyer';return say(`Vérifiez : le père gardé est ${nomp}. Est-ce aussi le père de ${nom} ? Sinon, touchez « Changer de famille ».`,'e')}}
+ // Alertes : on montre le doute une fois ; un deuxième « Envoyer » confirme
+ const mots=x=>x.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').split(/[^\p{L}]+/u).filter(Boolean),A=[];
+ for(const[x,q]of[[recu&&!G?nni:'',e2?QUI[lien]:'de la personne'],[pr?.nni||'',QUI[pl]],[cj?.nni||'',duC()]])if(faux(x))A.push(`le NNI ${q} (${x}) semble avoir un chiffre faux`);
+ const fa=e2&&!G&&lien==='Père'?nomp:pr?.lien==='Père'?pr.nom:'';if(fa){const a=mots(nom),b=mots(fa);if(a.length>1&&b.length>1&&a.at(-1)!==b.at(-1))A.push(`le nom de famille n’est pas le même : ${nom} et son père ${fa}`)}
+ const av=A.join(' ; ');if(av&&avis!==av){avis=av;$('b').textContent='C’est exact : envoyer';return say(`Vérifiez : ${av}. Corrigez, ou touchez « C’est exact : envoyer ».`,'e')}
  const d=new Date().toISOString();id||=crypto.randomUUID();
  const fi={id,type:t,data:{prenom:nom,manque:[],scans:[],cree:d,maj:d,...(e2?{situation:cor?'Papiers obtenus':'Sans papiers',...(cor?{dem:CORR,nomCarte:nc}:{}),proches:[{lien,nom:nomp,nat,nni,...(tel?{tel}:{}),scans:[]}]}:{nat,...(tel?{tel}:{}),role:val('role'),proches:pr?[pr]:[],nni:recu?nni:'',docs:ds.filter(x=>x!==RIEN).map(x=>x==='Autre papier'?{t:lu('nom',x),n:lu('num',x)}:{t:x,n:x===RECU?'':lu('num',x)}),pi,dem:dem==='Rien'?'':dem,...(nc?{nomCarte:nc}:{}),...(cj?{conj:cj}:{}),situation:pi==='Oui'?'A une pièce d’identité':ds.includes(RIEN)?'Sans papiers':'Sans pièce d’identité'})}};
  if(file().some(x=>x.id!==corr&&x.type===t&&cleN(x)===cleN(fi)))return say(`Refusé : ${nom} est déjà dans les fiches en attente.`,'x');
@@ -123,7 +130,7 @@ $('f').onsubmit=async e=>{e.preventDefault();
   const garde=r==='net';
   if(garde&&!poser([...file().filter(x=>x.id!==corr),fi])){say('Pas d’internet, et le téléphone refuse de garder la fiche. Ne fermez pas la page et réessayez plus tard.','e');$('b').disabled=false;$('b').textContent='Envoyer';return}
   if(!garde&&corr)poser(file().filter(x=>x.id!==corr));
-  corr='';$('f').reset();auto='';document.querySelector(`[name=type][value=${t}]`).checked=true;id='';sur='';e2?garder({lien,nom:nomp,nat,nni,tel}):maj();suite(e2?null:fi.data);
+  corr='';$('f').reset();auto='';document.querySelector(`[name=type][value=${t}]`).checked=true;id='';sur=avis='';e2?garder({lien,nom:nomp,nat,nni,tel}):maj();suite(e2?null:fi.data);
   say((garde?`Gardé dans ce téléphone : ${nom}. L’envoi se fera avec internet.`:`C’est enregistré : ${nom}.`)+(e2?' Pour son frère ou sa sœur, écrivez seulement le nom.':' Vous pouvez aussi ajouter son frère ou sa sœur.'),'k');
   if(!garde)vider();
  }else say(r,r.startsWith('Refusé')?'x':'e');
@@ -166,7 +173,7 @@ etat();montrer();vider();
 if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').then(()=>navigator.serviceWorker.ready).then(()=>{pret=true;etat();navigator.storage?.persist?.().catch(()=>{})}).catch(()=>{});
 
 /* Mise à jour automatique : à chaque ouverture, la page cherche une version plus récente, sans effacer une saisie en cours */
-const V=29;
+const V=30;
 async function neuf(){try{const v=(await(await fetch('version.json?'+Date.now(),{cache:'no-store'})).json()).v;
  if(v>V&&!location.search.includes('v='+v)&&!$('b').disabled&&![...document.querySelectorAll('#f input[type=text]')].some(i=>i.value))location.replace(location.pathname+'?v='+v)}catch{}}
 neuf();document.addEventListener('visibilitychange',()=>{if(!document.hidden)neuf()});addEventListener('pageshow',e=>{if(e.persisted)neuf()});
