@@ -239,10 +239,11 @@ function familles(){
   // Père sénégalais et mère mauritanienne, chez un même enfant : famille classée à part
   const mix=L.some(r=>{if(r.type!=='enfant'){const c=cplR(r);return!!c?.ep&&c.h.nat.startsWith('S')&&c.f.nat.startsWith('M')}const P=avecPere(r),a=(l,n)=>P.some(p=>p.lien===l&&natJ(p).startsWith(n));return a('Père','S')&&a('Mère','M')});
   return{L,sur,mix,nom,cle:cN(nom.split(' et ')[0]).split(' ').at(-1)+' '+cN(nom)}});
- const S=F.filter(f=>f.sur).sort((a,b)=>a.mix-b.mix||a.cle.localeCompare(b.cle,'fr')),X=F.filter(f=>!f.sur).flatMap(f=>f.L);
- if(X.length)S.push({L:X,nom:'',sur:false});
+ // Fiche sans aucun proche connu : un père ou une mère de famille forme sa famille, même seul ; les autres sont réunis par le nom de leur père (le nom sans le prénom)
+ const Y={};for(const r of F.filter(f=>!f.sur).flatMap(f=>f.L)){const w=full(r).trim().split(/\s+/),n=!epRole(r)&&w.length>2?w.slice(1).join(' '):full(r).trim().replace(/\s+/g,' '),k=(epRole(r)?r.id+' ':'')+cN(n);(Y[k]||={L:[],sur:true,mix:false,nom:n,cle:cN(n).split(' ').at(-1)+' '+cN(n)}).L.push(r)}
+ const S=[...F.filter(f=>f.sur),...Object.values(Y)].sort((a,b)=>a.mix-b.mix||a.cle.localeCompare(b.cle,'fr'));
  const o=r=>r.type==='enfant'?1:r.role==='Père de famille'||r.role==='Mère de famille'?-1:0;
- for(const f of S){f.L.sort((a,b)=>o(a)-o(b)||full(a).localeCompare(full(b),'fr'));f.t=f.sur?'Famille '+f.nom:'Famille à préciser'}
+ for(const f of S){f.L.sort((a,b)=>o(a)-o(b)||full(a).localeCompare(full(b),'fr'));f.t='Famille '+f.nom}
  return S}
 // Garde seulement les fiches choisies (type, nationalité, village), dans l'ordre des familles
 const parFam=L=>{const s=new Set(L.map(r=>r.id));return familles().map(f=>({...f,L:f.L.filter(r=>s.has(r.id))})).filter(f=>f.L.length)};
@@ -269,10 +270,10 @@ async function couples(D,P){const vu=new Set,C=P.map(r=>[r,cplR(r)]).filter(([r,
  await D.h(`Couples demandant un certificat de mariage (${C.length})`,32);if(!C.length)return D.kv([['Résultat','Aucune demande de certificat de mariage']]);
  const ci=p=>p.pi==='Oui'?p.nni||AC:p.nni?'Reçu : '+p.nni:'Sans carte',n=p=>p.nom||AC,t=p=>p.tel||'-';
  await D.table([['N°',5],['Lien',11],['Nom complet',30],['Nationalité',17,1],['Carte d’identité nationale',24,1],['Téléphone',15,1],['Papiers',21]],C.map(([r,c],i)=>[i+1,c.ep?['Époux','Épouse']:['À préciser','À préciser'],[n(c.h),n(c.f)],[c.h.nat||'-',c.f.nat||'-'],[ci(c.h),ci(c.f)],[t(c.h),t(c.f)],[c.h,c.f].every(p=>p.pi==='Oui'&&p.nni)?'Complets':'À compléter']))}
-async function listeFam(D,L){const S=parFam(L),n=S.filter(f=>f.sur).length,nb=(a,t)=>a+' '+t+(a>1?'s':''),q=(M,t)=>M.filter(r=>r.type===t);
+async function listeFam(D,L){const S=parFam(L),n=S.length,nb=(a,t)=>a+' '+t+(a>1?'s':''),q=(M,t)=>M.filter(r=>r.type===t);
  await D.h('Recensement par famille',32);if(!L.length)return D.kv([['Résultat','Aucune fiche']]);
  await D.kv([['Familles',String(n)],...(S.some(f=>f.mix)?[[MIX,nb(S.filter(f=>f.mix).length,'famille')+', à part']]:[]),['Recensés',nb(q(L,'enfant').length,'enfant')+', '+nb(q(L,'personne').length,'personne')]]);let i=0;
- let av=false;for(const f of S){if(f.mix&&!av){await D.page();const m=S.filter(a=>a.mix);await D.h(`${MIX} (${nb(m.length,'famille')}, ${nb(m.flatMap(a=>a.L).length,'recensé')})`,30)}else if(!f.mix&&av){D.y+=10;await D.need(330);await D.h('Autres fiches',30)}av=f.mix;D.y+=6;await D.need(270);await D.h(`${f.t} (${f.L.length})`,26);for(const[t,C]of[['personne',COLP],['enfant',COLE]]){const M=q(f.L,t);if(M.length){await D.table(C,M.map(r=>ligne(r,++i)));D.y-=12}}}D.y+=12}
+ let av=false;for(const f of S){if(f.mix&&!av){await D.page();const m=S.filter(a=>a.mix);await D.h(`${MIX} (${nb(m.length,'famille')}, ${nb(m.flatMap(a=>a.L).length,'recensé')})`,30)}av=f.mix;D.y+=6;await D.need(270);await D.h(`${f.t} (${f.L.length})`,26);for(const[t,C]of[['personne',COLP],['enfant',COLE]]){const M=q(f.L,t);if(M.length){await D.table(C,M.map(r=>ligne(r,++i)));D.y-=12}}}D.y+=12}
 const fn=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^\p{L}\d]+/gu,' ').trim().replace(/ /g,'_')+'.pdf';
 async function saveF(D,name){const b=await D.done();if(!dl)return 'Le téléchargement n’est pas disponible ici.';
  try{await dl.save({filename:fn(name),data:b});return 'PDF prêt.'}catch(e){return e?.code==='declined'?'Téléchargement annulé.':e?.code==='host_unavailable'?'Ouvrez la page dans Chrome pour enregistrer le fichier.':'Le PDF n’a pas pu être enregistré. Réessayez.'}}
