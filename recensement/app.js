@@ -58,30 +58,66 @@ function draw(){
 const ok97=x=>!/^\d{10}$/.test(x)||+x%97===1,BON='recensement_verifie';
 const FEM=new Set('aminata aminetou aissata aissetou zeinabou zeinab fatimata fatimetou fatou faty hawa binta mariame mariam kadiata kadia khady oumou ramata ramatoulaye rougui raky hapsatou hapsata coumba penda peinda djeinaba salamata fama houleye dieynaba maimouna safiatou awa'.split(' '));
 const d1=(a,b)=>{if(a===b||Math.abs(a.length-b.length)>1)return false;let i=0;while(i<a.length&&a[i]===b[i])i++;return a.slice(i+1)===b.slice(i+1)||a.slice(i)===b.slice(i+1)||a.slice(i+1)===b.slice(i)||(a[i]===b[i+1]&&a[i+1]===b[i]&&a.slice(i+2)===b.slice(i+2))};
-function controles(){const O={},add=(k,t,r)=>{(O[k]||={k,t,L:[]}).L.includes(r)||O[k].L.push(r)},W={},vus=new Set,T=[],mo=x=>cN(x).split(' ').filter(Boolean);
+function controles(){const O={},add=(k,t,r,d)=>{(O[k]||={k,t,d,L:[]}).L.includes(r)||O[k].L.push(r)},W={},vus=new Set,T=[],mo=x=>cN(x).split(' ').filter(Boolean);
  for(const r of rows){T.push({n:full(r),x:r.type==='personne'?r.nni:'',r});for(const p of r.proches||[])T.push({n:p.nom,x:p.nni,r,q:1});if(r.conj?.nom)T.push({n:r.conj.nom,x:r.conj.nni,r,q:1})}
  for(const t of T){const c=cN(t.n),k=t.x||c;if(!c||vus.has(k+c))continue;vus.add(k+c);for(const w of new Set(mo(t.n)))(W[w]||=[]).push(t)}
  // Un mot rare, à une lettre d'un mot fréquent
- for(const w in W)if(W[w].length===1&&w.length>4){const b=Object.keys(W).filter(v=>W[v].length>3&&v.length>4&&d1(w,v)).sort((a,b)=>W[b].length-W[a].length)[0];if(b){const t=W[w][0];add('m'+w,`« ${t.n.trim()} » : faut-il écrire « ${b[0].toUpperCase()+b.slice(1)} » ?`,t.r)}}
- const num={},nom={};for(const t of T){const c=cN(t.n),x=String(t.x||'').replace(/\s/g,'');if(!x)continue;if(!ok97(x))add('x'+x,`NNI ${x} : un chiffre semble faux.`,t.r);if(!c)continue;((num[x]||={})[c]||=[]).push(t);if(c.split(' ').length>2)((nom[c]||={})[x]||=[]).push(t)}
- for(const x in num){const L=Object.values(num[x]);if(L.length>1)for(const a of L)for(const t of a)add('n'+x,`Le NNI ${x} est écrit avec des noms différents : ${L.map(a=>a[0].n.trim()).join(', ')}.`,t.r)}
- for(const c in nom){const X=Object.keys(nom[c]);if(X.length>1)for(const x of X)for(const t of nom[c][x])add('h'+c,`${nom[c][X[0]][0].n.trim()} a des NNI différents : ${X.join(' et ')}. Deux personnes, ou une erreur de nom ?`,t.r)}
+ for(const w in W)if(W[w].length===1&&w.length>4){const b=Object.keys(W).filter(v=>W[v].length>3&&v.length>4&&d1(w,v)).sort((a,b)=>W[b].length-W[a].length)[0];if(b){const t=W[w][0];add('m'+w,`« ${t.n.trim()} » : faut-il écrire « ${b[0].toUpperCase()+b.slice(1)} » ?`,t.r,{n:t.n,x:t.x,v:t.n.trim().split(/\s+/).map(y=>cN(y)===w?b[0].toUpperCase()+b.slice(1):y).join(' ')})}}
+ const num={},nom={};for(const t of T){const c=cN(t.n),x=String(t.x||'').replace(/\s/g,'');if(!x)continue;if(!ok97(x))add('x'+x,`NNI ${x} : un chiffre semble faux.`,t.r,{x});if(!c)continue;((num[x]||={})[c]||=[]).push(t);if(c.split(' ').length>2)((nom[c]||={})[x]||=[]).push(t)}
+ for(const x in num){const L=Object.values(num[x]);if(L.length>1)for(const a of L)for(const t of a)add('n'+x,`Le NNI ${x} est écrit avec des noms différents : ${L.map(a=>a[0].n.trim()).join(', ')}.`,t.r,{x,v:L.map(a=>a[0].n.trim()).sort((a,b)=>b.length-a.length)[0]})}
+ for(const c in nom){const X=Object.keys(nom[c]);if(X.length>1)for(const x of X)for(const t of nom[c][x])add('h'+c,`${nom[c][X[0]][0].n.trim()} a des NNI différents : ${X.join(' et ')}. Deux personnes, ou une erreur de nom ?`,t.r,{X,v:nom[c][X[0]][0].n.trim(),de:X.map(x=>nom[c][x][0].q?(nom[c][x][0].r.proches||[]).find(p=>p.nni===x)?.lien||'Conjoint':'Lui-même ou elle-même')})}
  const ty={};for(const r of rows){const c=cN(full(r));(ty[c]||=[]).push(r)}for(const c in ty)if(ty[c].length>1)for(const r of ty[c])add('d'+c,`${full(r).trim()} a ${ty[c].length} fiches. Est-ce la même personne ?`,r);
  for(const r of rows){const N=full(r).trim(),a=mo(N),P=r.proches||[];
   if(a.length<3)add('c'+r.id,`${N} : le nom est incomplet (prénom, prénom du père, nom de famille).`,r);
   if(N.split(/\s+/).some(w=>/^\p{Ll}/u.test(w)))add('l'+r.id,`${N} : mettre une majuscule à chaque mot.`,r);
-  for(const p of P){if(p.lien==='Père'&&p.nom){const b=mo(p.nom);if(b.length>1&&a.length>2){if(a.at(-1)!==b.at(-1))add('f'+(p.nni||cN(p.nom)),`Le père ${p.nom.trim()} n’a pas le même nom de famille que ses enfants.`,r);else if(!a.slice(1,-1).some(w=>b.includes(w)))add('g'+r.id,`${N} : le prénom du père ne correspond pas à ${p.nom.trim()}.`,r)}}
+  for(const p of P){if(p.lien==='Père'&&p.nom){const b=mo(p.nom);if(b.length>1&&a.length>2){if(a.at(-1)!==b.at(-1))add('f'+(p.nni||cN(p.nom)),`Le père ${p.nom.trim()} n’a pas le même nom de famille que ses enfants.`,r,{x:p.nni,n:p.nom,v:p.nom.trim()});else if(!a.slice(1,-1).some(w=>b.includes(w)))add('g'+r.id,`${N} : le prénom du père ne correspond pas à ${p.nom.trim()}.`,r,{x:p.nni,n:p.nom,v:p.nom.trim()})}}
    if(!p.nom&&!p.nni&&P.some(q=>q!==p&&q.lien===p.lien))add('v'+p.lien,`Un deuxième « ${p.lien} » vide est à retirer.`,r);
    if(/^[234]\d{7}$/.test(p.numero||'')&&!p.tel)add('t'+r.id,`${N} : un téléphone (${p.numero}) est écrit dans « Numéro de la pièce ».`,r)}
   if(r.type==='personne'){if(r.role==='Père de famille'&&FEM.has(a[0]))add('r'+r.id,`${N} est noté(e) « Père de famille ».`,r);if(r.role==='Mère de famille'&&!FEM.has(a[0])&&r.sexe?.[0]==='G')add('r'+r.id,`${N} est noté « Mère de famille ».`,r);
    if(r.pi==='Oui'&&!r.nni&&!r.numero)add('o'+r.id,`${N} a une pièce d’identité, mais sans numéro.`,r);if(r.pi!=='Oui'&&r.docs?.some(d=>d.t===DOCS[0])&&!r.nni)add('o'+r.id,`${N} a un reçu, mais sans NNI.`,r);
-   if(r.pi!=='Oui'&&r.nni&&!r.docs?.some(d=>d.t===DOCS[0]))add('o'+r.id,`${N} a un NNI, mais « sans pièce d’identité » et sans reçu.`,r);
+   if(r.pi!=='Oui'&&r.nni&&!r.docs?.some(d=>d.t===DOCS[0]))add('o'+r.id,`${N} a un NNI, mais « sans pièce d’identité » et sans reçu.`,r,{pi:1});
    const c=cplR(r);if(c&&!c.b.nom)add('u'+r.id,`${N} demande un certificat de mariage, mais son conjoint n’est pas écrit.`,r)}}
  return Object.values(O)}
 const bons=()=>{try{const a=JSON.parse(localStorage.getItem(BON));return Array.isArray(a)?a:[]}catch{return[]}};
-function verif(){const B=$('ctl');if(!B)return;const b=new Set(bons()),L=loaded?controles().filter(c=>!b.has(c.k+c.t)):[];B.hidden=!L.length;if(!L.length)return;B.querySelector('summary').textContent=`À vérifier (${L.length})`;
- $('ctlL').innerHTML=L.map((c,i)=>`<li><p>${esc(c.t)}</p><div class="ck">${c.L.slice(0,8).map(r=>`<button data-id="${esc(r.id)}">${esc(full(r))}</button>`).join('')}${c.L.length>8?`<span>et ${c.L.length-8} autres</span>`:''}<button class="g" data-bon="${esc(c.k+c.t)}">C’est exact</button></div></li>`).join('')}
-if($('ctl'))$('ctl').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.bon){try{localStorage.setItem(BON,JSON.stringify([...bons(),b.dataset.bon].slice(-500)))}catch{}verif()}else{const r=rows.find(x=>x.id===b.dataset.id);if(r)open(clone(r))}});
+/* Corriger depuis la liste : chaque champ dit ce qu'il change (f rend la fiche modifiée) ; sans champ, la correction est automatique */
+const nomme=(c,v)=>{const w=v.trim().split(/\s+/);if(c.nom&&w.length>1){c.nom=w.pop();c.prenom=w.join(' ')}else{c.prenom=w.join(' ');c.nom=''}};
+// Toutes les écritures d'une même personne : sa fiche, et là où elle est proche ou conjoint
+const partout=(c,va,f)=>{if(va(full(c),c.type==='personne'?c.nni:'')&&f.soi)f.soi(c);for(const p of c.proches||[])if(va(p.nom,p.nni))f.pr(p);if(c.conj&&va(c.conj.nom,c.conj.nni))f.pr(c.conj)};
+const renom=(c,v,va)=>partout(c,va,{soi:c=>nomme(c,v),pr:p=>p.nom=v});
+function champsC(c){const r=c.L[0],d=c.d||{},N=full(r).trim(),par=(x,n)=>(m,y)=>x?y===x:cN(m)===cN(n),moi=(q,l,v)=>({l,v,f:(c,v)=>{if(c.id===q.id)nomme(c,v)}});
+ switch(c.k[0]){
+  case'm':return[{l:'Nom corrigé',v:d.v,f:(c,v)=>renom(c,v,(m,y)=>cN(m)===cN(d.n)&&(!d.x||y===d.x))}];
+  case'x':return[{l:'NNI correct',v:d.x,nni:1,f:(c,v)=>partout(c,(m,y)=>y===d.x,{soi:c=>c.nni=v,pr:p=>p.nni=v})}];
+  case'n':return[{l:'Bon nom pour ce NNI',v:d.v,f:(c,v)=>renom(c,v,par(d.x))}];
+  case'h':return d.X.map((x,i)=>({l:`Nom de la personne qui a le NNI ${x} (${d.de[i]})`,v:d.v,f:(c,v)=>renom(c,v,par(x))}));
+  case'd':return c.L.map((q,i)=>moi(q,`Nom de la fiche ${i+1} (${q.type})`,full(q).trim()));
+  case'c':return[moi(r,'Nom complet',N)];
+  case'l':return[moi(r,'Nom corrigé',N.split(/\s+/).map(w=>w[0].toUpperCase()+w.slice(1)).join(' '))];
+  case'g':return[moi(r,'Nom complet de l’enfant',N),{l:'Nom complet du père',v:d.v,f:(c,v)=>renom(c,v,par(d.x,d.n))}];
+  case'f':{const w=N.split(/\s+/).at(-1),I=new Set(c.L.map(q=>q.id));return[{l:'Nom complet du père',v:d.v,f:(c,v)=>renom(c,v,par(d.x,d.n))},{l:'Nom de famille des enfants',v:w,f:(c,v)=>{if(v!==w&&I.has(c.id))nomme(c,full(c).trim().split(/\s+/).slice(0,-1).join(' ')+' '+v)}}]}
+  case'r':return[{l:'Rôle dans la famille',v:r.role==='Père de famille'?'Mère de famille':'Père de famille',o:['Père de famille','Mère de famille','Jeune adulte','Autre'],f:(c,v)=>{if(c.id===r.id)c.role=v}}];
+  case'o':return d.pi?[{l:'A-t-elle une pièce d’identité ?',v:'Oui',o:['Oui','Non, seulement un reçu'],f:(c,v)=>{if(c.id!==r.id)return;if(v==='Oui')c.pi='Oui';else c.docs=[...c.docs||[],{t:DOCS[0],n:''}]}}]:[{l:'NNI ou numéro de la carte',v:'',nni:1,f:(c,v)=>{if(c.id===r.id)c.nni=v}}];
+  case'u':{const ep=epR(r),j=(c,k,v)=>{if(c.id===r.id){c.conj||={ep,nom:'',nat:'',nni:'',tel:''};c.conj[k]=v}};return ep?[{l:'Nom complet '+(ep==='Époux'?'de l’épouse':'de l’époux'),v:r.conjoint||'',f:(c,v)=>j(c,'nom',v)},{l:'Sa nationalité',v:'Mauritanien(ne)',o:['Mauritanien(ne)','Sénégalais(e)'],f:(c,v)=>j(c,'nat',v)},{l:'Sa carte d’identité nationale (facultatif)',v:'',nni:1,vide:1,f:(c,v)=>j(c,'nni',v)}]:null}
+  case'v':{const I=new Set(c.L.map(q=>q.id)),l=c.k.slice(1);return[{auto:1,f:c=>{if(I.has(c.id))c.proches=c.proches.filter((p,i,A)=>p.lien!==l||p.nom||p.nni||p.numero||p.scans?.length||!A.some((q,k)=>k!==i&&q.lien===l&&(q.nom||q.nni)))}}]}
+  case't':return[{auto:1,f:c=>{if(c.id===r.id)for(const p of c.proches)if(/^[234]\d{7}$/.test(p.numero||'')&&!p.tel){p.tel=p.numero;p.numero=''}}}]}
+ return null}
+let LC=[],edC='';
+function verif(){const B=$('ctl');if(!B)return;const b=new Set(bons());LC=loaded?controles().filter(c=>!b.has(c.k+c.t)):[];B.hidden=!LC.length;if(!LC.length)return;B.querySelector('summary').textContent=`À vérifier (${LC.length})`;
+ if(edC&&LC.some(c=>c.k+c.t===edC)&&$('ctlL').querySelector('[data-ed]'))return;edC='';
+ $('ctlL').innerHTML=LC.map(c=>{const K=esc(c.k+c.t);return`<li data-k="${K}"><p>${esc(c.t)}</p><div class="ck vo">${c.L.slice(0,8).map(r=>`<button data-id="${esc(r.id)}">${esc(full(r))}</button>`).join('')}${c.L.length>8?`<span>et ${c.L.length-8} autres</span>`:''}</div><div class="two ac"><button class="g" data-cor="1">Corriger</button><button data-bon="${K}">C’est exact</button></div></li>`}).join('')}
+async function appliquer(c,F,V,li){const e=li.querySelector('.ce')||li.appendChild(Object.assign(document.createElement('p'),{className:'ce'}));if(busy)return;busy=true;li.querySelectorAll('button').forEach(b=>b.disabled=true);e.textContent='Enregistrement…';
+ try{const L=[];for(const r of rows){const q=clone(r),av=JSON.stringify(pack(q));F.forEach((f,i)=>f.f(q,V[i]));const d=pack(q);if(JSON.stringify(d)!==av){d.maj=new Date().toISOString();L.push([r.id,d])}}
+  edC='';if(L.length)await db.lot(L);else verif();say(L.length?`Correction enregistrée (${L.length} fiche${L.length>1?'s':''}).`:'Rien n’a changé.')}catch(x){e.textContent=errT(x);li.querySelectorAll('button').forEach(b=>b.disabled=false)}busy=false}
+if($('ctl'))$('ctl').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const li=b.closest('li'),c=LC.find(x=>x.k+x.t===li.dataset.k);
+ if(b.dataset.bon){try{localStorage.setItem(BON,JSON.stringify([...bons(),b.dataset.bon].slice(-500)))}catch{}edC='';verif()}
+ else if(b.dataset.id){const r=rows.find(x=>x.id===b.dataset.id);if(r)open(clone(r))}
+ else if(b.dataset.ann){edC='';$('ctlL').innerHTML='';verif()}
+ else if(c&&b.dataset.cor){const F=champsC(c);if(!F)return open(clone(c.L[0]));if(F[0].auto)return appliquer(c,F,[],li);
+  if(edC){const k=li.dataset.k;edC='';$('ctlL').innerHTML='';verif();return[...$('ctlL').children].find(x=>x.dataset.k===k)?.querySelector('[data-cor]').click()}
+  edC=li.dataset.k;li.querySelector('.ac').outerHTML=`<div data-ed="1">${F.map((f,i)=>`<label class="f">${esc(f.l)}${f.o?`<select data-i="${i}">${f.o.map(o=>`<option${o===f.v?' selected':''}>${esc(o)}</option>`).join('')}</select>`:`<input data-i="${i}" value="${esc(f.v)}" autocomplete="off">`}</label>`).join('')}${c.k[0]==='h'||c.k[0]==='d'?`<p class="note">${c.k[0]==='h'?'Changez seulement le nom qui est faux. Si ce sont deux personnes du même nom, touchez « Annuler » puis « C’est exact ».':'Si c’est une fiche en double, touchez son nom ci-dessus puis « Supprimer la fiche ».'}</p>`:''}<p class="ce" role="status"></p><div class="two"><button class="p" data-sav="1">Enregistrer</button><button data-ann="1">Annuler</button></div></div>`;li.querySelector('[data-i]').focus()}
+ else if(c&&b.dataset.sav){const F=champsC(c),e=li.querySelector('.ce'),V=F.map((f,i)=>{const v=li.querySelector(`[data-i="${i}"]`).value.trim().replace(/\s+/g,' ');return f.nni?v.toUpperCase().replace(/[^0-9A-Z]/g,''):v});
+  for(const[i,f]of F.entries()){if(!V[i]&&!f.vide)return e.textContent='Remplissez : '+f.l+'.';if(f.nni&&V[i]&&!/^(\d{10}|[0-9A-Z]{13,17})$/.test(V[i]))return e.textContent='Numéro incorrect. NNI mauritanien : 10 chiffres. Carte sénégalaise : 13 à 17 caractères.';if(f.nni&&!ok97(V[i]))return e.textContent='Ce NNI semble avoir un chiffre faux. Vérifiez sur la carte.'}
+  appliquer(c,F,V,li)}});
 function filt(){$('fS').innerHTML='<option value="">Toutes les situations</option>'+SIT[tab].map(s=>`<option>${s}</option>`).join('')}
 
 /* Formulaire */
@@ -368,6 +404,8 @@ const J=JSON.stringify,T='/rest/v1/recensement_fiches';
 db={
  insert:(id,d)=>api(T,{method:'POST',headers:{Prefer:'return=minimal'},body:J({id,type:d.type,data:d})}).catch(e=>{if(e.status!==409)throw e}),
  async save(id,d){const old=rows.some(r=>r.id===id);await(old?api(`${T}?id=eq.${id}`,{method:'PATCH',headers:{Prefer:'return=minimal'},body:J({data:d})}):this.insert(id,d));if(old)try{await famille(id,d)}finally{await charger()}else await charger()},
+ // Plusieurs fiches corrigées ensemble, un seul rechargement
+ async lot(L){try{for(const[id,d]of L)await api(`${T}?id=eq.${id}`,{method:'PATCH',headers:{Prefer:'return=minimal'},body:J({data:d})})}finally{await charger()}},
  async remove(id){await api(`${T}?id=eq.${id}`,{method:'DELETE'});rows=rows.filter(r=>r.id!==id);draw()},
  setReglages:d=>api('/rest/v1/recensement_reglages',{method:'POST',headers:{Prefer:'resolution=merge-duplicates,return=minimal'},body:J({id:'app',data:d})})};
 const cache=new Map,O='/storage/v1/object/';
