@@ -188,7 +188,7 @@ async function fiche(D,r,im){
  await D.h(full(r),36);await D.kv([['Situation',sitR(r)],['Papiers qui manquent',(r.manque||[]).join(', ')]]);
  for(const[t,L]of F[r.type]){const v=L.map(([k,l])=>[k==='annee'?'Année de naissance approximative':l.replace(' (facultatif)',''),k==='sexe'?({G:'Masculin',F:'Féminin'})[r.sexe?.[0]]:/^(naissance|expire)$/.test(k)?dfr(r[k])+(k==='naissance'&&r[k]?` (${age(r)})`:''):r[k]]);if(v.some(a=>a[1])){D.y+=8;await D.h(t.replace('’',"'"));await D.kv(v)}}
  if(r.type==='personne'&&r.docs?.length){D.y+=8;await D.h('Documents pour la justification');await D.table([['Document',50],['Numéro',50]],r.docs.map(d=>[d.t,d.t===DOCS[0]?r.nni:d.n]))}
- if(r.type==='enfant'||r.proches?.length){const E=r.type==='enfant'?r:undefined;D.y+=8;await D.h(E?'Justificatifs des proches':'Proche qui la justifie');if(r.proches?.length)await D.table([['Lien',9],['Nom complet',26],['Nationalité',18],['Pièce',18],['Numéro',17],['NNI ou carte',18],['Téléphone',14]],r.proches.map(p=>[p.lien,nomJ(p,E),natJ(p,E),p.piece,p.numero,p.nni,p.tel]));else await D.kv([['Proches','Aucun justificatif enregistré']])}
+ if(r.type==='enfant'||r.proches?.length){const E=r.type==='enfant'?r:undefined;D.y+=8;await D.h(E?'Justificatifs des proches':'Proche qui la justifie');const PP=E?avecPere(r):r.proches;if(PP?.length)await D.table([['Lien',9],['Nom complet',26],['Nationalité',18],['Pièce',18],['Numéro',17],['NNI ou carte',18],['Téléphone',14]],PP.map(p=>[p.lien,nomJ(p,E),natJ(p,E),p.piece,p.numero,p.nni||(E&&p.lien==='Père'?AC:''),p.tel]));else await D.kv([['Proches','Aucun justificatif enregistré']])}
  if(r.obs){D.y+=8;await D.h('Observations');await D.kv([['Note',r.obs]])}
  if(r.declarant){D.y+=8;await D.h('Fiche remplie par');await D.kv([['Nom',r.declarant],['Téléphone',r.declTel]])}
  if(im){for(const s of r.scans||[])await D.img(s,(r.type==='enfant'?"Pièce de l'enfant : ":'Pièce : ')+full(r));for(const p of r.proches||[])for(const s of p.scans||[])await D.img(s,`${p.lien} : ${p.nom||'nom non précisé'}${p.piece?', '+p.piece:''}`)}}
@@ -232,7 +232,17 @@ function familles(){
 // Garde seulement les fiches choisies (type, nationalité, village), dans l'ordre des familles
 const parFam=L=>{const s=new Set(L.map(r=>r.id));return familles().map(f=>({...f,L:f.L.filter(r=>s.has(r.id))})).filter(f=>f.L.length)};
 const COLE=[['N°',5],['Nom de l’enfant',23],['Justifié par',23],['Sa nationalité',17],['Lien',9],['NNI ou n° carte',17],['Situation',19]],COLP=[['N°',5],['Nom complet',20],['Nationalité',19],['Rôle',10],['Justifié par',23],['Documents de justification',26],['Situation',23]];
-const ligne=(r,i)=>{if(r.type==='personne')return[i,full(r),r.nat||'-',r.role,justP(r)||'-',docsR(r).join('\n')||'Aucun',sitR(r)];const P=r.proches||[];return[i,full(r),P.map(p=>nomJ(p,r)||'-').join('\n'),P.map(p=>natJ(p,r)||'-').join('\n'),P.map(p=>p.lien).join('\n'),P.map(p=>p.nni||'-').join('\n'),sitR(r)]};
+const ligne=(r,i)=>{if(r.type==='personne')return[i,full(r),r.nat||'-',r.role,justP(r)||'-',docsR(r).join('\n')||'Aucun',sitR(r)];const P=avecPere(r);return[i,full(r),P.map(p=>nomJ(p,r)||'-').join('\n'),P.map(p=>natJ(p,r)||'-').join('\n'),P.map(p=>p.lien).join('\n'),P.map(p=>p.nni||(p.lien==='Père'?AC:'-')).join('\n'),sitR(r)]};
+// Enfant dans le PDF : le père y figure toujours. Son numéro manquant est repris d'un frère ou d'une sœur sûrs :
+// même numéro de mère et même père dans le nom (les deux derniers mots). Sinon, il est marqué « À compléter ».
+const AC='À compléter';
+function avecPere(r){const P=(r.proches||[]).map(p=>({...p})),pe=P.filter(p=>p.lien==='Père');
+ const bon=pe.find(p=>p.nni);if(bon){bon.nom||=pe.find(p=>p.nom)?.nom||'';return P.filter(p=>p.lien!=='Père'||p.nni||p.numero)}
+ const np=x=>{const m=cN(full(x)).split(' ');return m.length>2?m.slice(-2).join(' '):''},me=P.filter(p=>p.lien==='Mère'&&p.nni).map(p=>p.nni),d=np(r),c=new Map;
+ if(me.length&&d)for(const x of rows)if(x.type==='enfant'&&x.id!==r.id&&np(x)===d&&x.proches.some(q=>q.lien==='Mère'&&me.includes(q.nni)))for(const q of x.proches)if(q.lien==='Père'&&q.nni)c.set(q.nni,q);
+ const t=c.size===1?[...c.values()][0]:null,p=pe[0]||{lien:'Père',scans:[]};if(!pe.length)P.push(p);
+ if(t){p.nni=t.nni;p.nom||=nomJ(t,r);p.nat||=natJ(t)}
+ return P}
 async function liste(D,t,L){await D.h(`${t} (${L.length})`,32);if(!L.length)return D.kv([['Résultat','Aucune fiche']]);let i=0;
  await D.table(L[0].type==='enfant'?COLE:COLP,parFam(L).flatMap(f=>[{fam:`${f.t} (${f.L.length})`},...f.L.map(r=>ligne(r,++i))]))}
 async function listeFam(D,L){const S=parFam(L),n=S.filter(f=>f.sur).length,nb=(a,t)=>a+' '+t+(a>1?'s':''),q=(M,t)=>M.filter(r=>r.type===t);
